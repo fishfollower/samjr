@@ -312,7 +312,7 @@ toBabyDat <- function(data, conf, spinoutyear = 10){
 ##' c(ricker = fitR$opt$objective, custom = fitC$opt$objective)
 ##' }
 ##' @export
-sam.fit <- function(data, conf, parameters, map = attr(par,"map"),
+sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
                     rm.unidentified = FALSE, lower = NULL, upper = NULL,
                     newtonsteps = 3, run = TRUE, silent = FALSE,
                     convplot = FALSE, logSRfun = NULL, logSRinit = NULL, ...){
