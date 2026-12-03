@@ -5,7 +5,11 @@
 ##' (in log-space); the catchabilities \code{logQ} are initialised to
 ##' \eqn{-5} so that they act roughly multiplicatively on small abundance
 ##' indices. For recruitment codes 62 and 102 the AR(1) mean starts at the
-##' largest mean log catch-at-age, a lower bound on log-recruitment.
+##' largest mean log catch-at-age, a lower bound on log-recruitment. For
+##' the Ricker model (code 1) the log density-dependence parameter
+##' \code{rickerpar[2]} starts at \code{log(0.1 / B)}, where \code{B} is the
+##' mean yearly catch biomass (catch-at-age times stock mean weight), so the
+##' fit starts with weak density dependence on the scale of the data.
 ##' Recruitment, F-process, and observation random effects are also
 ##' included.
 ##'
@@ -30,7 +34,7 @@ defpar <- function(data, conf, spinoutyear = 10){
   map = list()
   par$logSdLogN <- c(0, 0)
   par$logsdF <- numeric(max(dat$keyVarFperState))
-  par$rickerpar <- if(dat$srmode == 1) c(1, 1) else numeric(0)
+  par$rickerpar <- if(dat$srmode == 1) c(1, rickerLogBetaStart(dat)) else numeric(0)
   par$itrans_rho <- if(dat$fcormode == 0) numeric(0) else 0.1
   par$bhpar <- if(dat$srmode == 2) c(1, 1) else numeric(0)
   par$ar1par <- if(dat$srmode %in% c(62, 102)){
@@ -147,4 +151,23 @@ defpar <- function(data, conf, spinoutyear = 10){
   }
   attr(par, "map") = map
   par
+}
+
+##' Internal: start value for the Ricker log density-dependence parameter.
+##' Starting with strong density dependence (exp(b) * S >> 1) makes the
+##' optimiser diverge, so b is chosen so that exp(b) * B = 0.1, with B the
+##' mean yearly catch biomass, which is on the same scale as SSB.
+##' @keywords internal
+##' @noRd
+rickerLogBetaStart <- function(dat){
+  isCatch <- dat$fleetTypes[dat$aux[, "fleet"]] == 0 & !is.na(dat$logobs)
+  yi <- dat$aux[isCatch, "year"] - dat$minYear + 1
+  ai <- dat$aux[isCatch, "age"] - dat$minAge + 1
+  ok <- ai >= 1 & ai <= ncol(dat$SW)
+  if(!any(ok)) return(1)
+  cbw <- exp(dat$logobs[isCatch][ok]) * dat$SW[cbind(yi[ok], ai[ok])]
+  catchBiomass <- tapply(cbw, yi[ok], sum, na.rm = TRUE)
+  B <- mean(catchBiomass[catchBiomass > 0])
+  if(!is.finite(B)) return(1)
+  log(0.1) - log(B)
 }

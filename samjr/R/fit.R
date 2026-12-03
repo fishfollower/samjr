@@ -305,10 +305,11 @@ toBabyDat <- function(data, conf, spinoutyear = 10){
 ##' ## a custom recruitment function reproduces the built-in Ricker
 ##' ## (stockRecruitmentModelCode = 1): same negative log likelihood.
 ##' confR <- nscodConf; confR$stockRecruitmentModelCode <- 1
-##' fitR <- sam.fit(nscodData, confR, defpar(nscodData, confR))
-##' fitC <- sam.fit(nscodData, confR, defpar(nscodData, confR),
+##' parR <- defpar(nscodData, confR)
+##' fitR <- sam.fit(nscodData, confR, parR)
+##' fitC <- sam.fit(nscodData, confR, parR,
 ##'                 logSRfun  = function(S, pv) pv[1] + log(S) - exp(pv[2]) * S,
-##'                 logSRinit = c(1, 1))
+##'                 logSRinit = parR$rickerpar)
 ##' c(ricker = fitR$opt$objective, custom = fitC$opt$objective)
 ##' }
 ##' @export

@@ -27,7 +27,11 @@ data object and a configuration. Most parameters are initialised to zero
 (in log-space); the catchabilities \code{logQ} are initialised to
 \eqn{-5} so that they act roughly multiplicatively on small abundance
 indices. For recruitment codes 62 and 102 the AR(1) mean starts at the
-largest mean log catch-at-age, a lower bound on log-recruitment.
+largest mean log catch-at-age, a lower bound on log-recruitment. For
+the Ricker model (code 1) the log density-dependence parameter
+\code{rickerpar[2]} starts at \code{log(0.1 / B)}, where \code{B} is the
+mean yearly catch biomass (catch-at-age times stock mean weight), so the
+fit starts with weak density dependence on the scale of the data.
 Recruitment, F-process, and observation random effects are also
 included.
 }
