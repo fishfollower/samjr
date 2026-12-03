@@ -8,7 +8,7 @@ sam.fit(
   data,
   conf,
   parameters,
-  map = attr(par, "map"),
+  map = attr(parameters, "map"),
   rm.unidentified = FALSE,
   lower = NULL,
   upper = NULL,

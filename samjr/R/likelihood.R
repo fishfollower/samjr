@@ -7,7 +7,7 @@ gmrfProcNll <- function(latent, mean, keyMean, logPhi, logSdProc,
   nA    <- ncol(latent); nFull <- nrow(latent)
   Q <- Matrix::Diagonal(nFull * nA) - phi[1] * Wc - phi[2] * Wd
   if(mode == 2) Q <- Q - phi[3] * Wp
-  mP <- outer(rep(1, nFull), mean[keyMean])
+  mP <- tcrossprod(rep(1, nFull), mean[keyMean])
   -dgmrf(as.vector(latent - mP), mu = 0, Q = Q, log = TRUE, scale = exp(logSdProc))
 }
 
@@ -168,7 +168,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
       #browser()
       x_tj[,'logN1'] = logN[,1]
       #
-      xhat_tj = outer( rep(1,nrow(x_tj)), mu_j )
+      xhat_tj = tcrossprod( rep(1,nrow(x_tj)), mu_j )
       model = read_model(
         sem = conf$dsem_specification,
         times = seq_len(nrow(x_tj)),
@@ -240,7 +240,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
       distF <- abs(outer(seq_len(nF), seq_len(nF), "-"))
       corMatF <- rhoF^distF
     }
-    SigmaF <- outer(sdF, sdF) * corMatF
+    SigmaF <- tcrossprod(sdF, sdF) * corMatF
     if(resFlag == 1L){
       resF <- AD(matrix(0, nrow = nF, ncol = nrow - 1L))
       Lf <- t(chol(SigmaF))
@@ -335,7 +335,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
       if(!(covType[ff] %in% c(0, 1, 2))){
         stop("Covariance type not implemented")
       }
-      S <- outer(sdv, sdv) * corMat
+      S <- tcrossprod(sdv, sdv) * corMat
       Slist[[length(Slist) + 1]] <- S
       hasIdxCor <- any(!is.na(idxCor[ff, ]))
       for(y in unique(aux[, 1])){
@@ -374,7 +374,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
         if(is.null(thisCor) && covType[ff] == 0){
           jnll <- jnll - sum(dnorm(logobs[idx], predObs[idx], effSd, log = TRUE))
         }else{
-          Sigma <- outer(effSd, effSd) * R
+          Sigma <- tcrossprod(effSd, effSd) * R
           jnll <- jnll - dmvnorm(logobs[idx], predObs[idx], Sigma, log = TRUE)
         }
       }
