@@ -35,6 +35,11 @@ plotit.sam <- function(fit, what, x = fit$data$years, ylab = what, xlab = "Years
   if(!any(idx)) stop(paste("Quantity", what, "not found in sdrep"))
   y <- fit$sdrep$value[idx]
   s <- fit$sdrep$sd[idx]
+  # stockassessment fits report logCatch only for the years in catchMeanWeight
+  if(what == "logCatch" && length(x) != length(y)){
+    cwYears <- as.integer(rownames(fit$data$catchMeanWeight))
+    if(length(cwYears) == length(y)) x <- cwYears
+  }
   lowhig <- y + s %o% c(-2, 2)
   didx <- 1:(length(x) - drop)
   xr <- if(is.null(xlim)) range(x) else xlim
