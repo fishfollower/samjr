@@ -7,7 +7,7 @@
 ##' (or taken from observations when present); recruitment is sampled
 ##' (or averaged in \code{deterministic} mode) from the assessment-estimated
 ##' recruits in \code{rec.years}, or simulated from the fitted recruitment
-##' process with \code{useRproc}.
+##' process (including a fitted dsem) with \code{useRproc}.
 ##'
 ##' Implemented options: \code{fscale}, \code{fval}, \code{catchval},
 ##' \code{landval}; \code{deterministic}; \code{processNoiseF};
@@ -48,11 +48,18 @@
 ##' recruitment by simulating the fitted recruitment process instead of
 ##' resampling \code{rec.years}. Implemented for
 ##' \code{stockRecruitmentModelCode} 0 (random walk), 1 (Ricker), 2
-##' (Beverton-Holt), 62 (AR(1)) and 102 (AR(1) with \code{wsc} in the mean;
-##' needs \code{wsc} for every forecast year but the last). For Ricker and
-##' Beverton-Holt the recruitment in year \code{y} uses the simulated SSB in
-##' year \code{y - minAge}, or the estimated SSB when that year is before
-##' \code{year.base}; \code{minAge = 0} is not supported.
+##' (Beverton-Holt), 3 (dsem), 62 (AR(1)) and 102 (AR(1) with \code{wsc} in
+##' the mean; needs \code{wsc} for every forecast year but the last). For
+##' Ricker and Beverton-Holt the recruitment in year \code{y} uses the
+##' simulated SSB in year \code{y - minAge}, or the estimated SSB when that
+##' year is before \code{year.base}; \code{minAge = 0} is not supported. For
+##' dsem, recruitment is drawn from the fitted dsem conditional on the fitted
+##' years and the covariates in \code{dsemFuture}.
+##' @param dsemFuture \code{data.frame} with a \code{Year} column and dsem
+##' covariate columns giving covariate values after \code{year.base}
+##' (default the fit's \code{dsem_timeseries}). Covariates without a value
+##' are simulated from the fitted dsem. Only used with \code{useRproc} and
+##' \code{stockRecruitmentModelCode} 3.
 ##' @param ... unused.
 ##' @return an object of class \code{samforecast} - a list of per-year
 ##' simulation outputs. Two key attributes:
@@ -69,7 +76,8 @@ forecast <- function(fit, ...) UseMethod("forecast")
 ##' parameter NAMES in \code{last.par.best} rather than positional unpacking.
 ##' RTMB's \code{parList(vec)} indexes its input by lfixed positions, which
 ##' for the FULL fixed+random vector \code{last.par.best} reads the wrong
-##' elements when many random effects exist.
+##' elements when many random effects exist. Mapped parameters are expanded
+##' through \code{fit$map}; elements mapped to \code{NA} keep their start value.
 ##' @keywords internal
 ##' @noRd
 fitParList <- function(fit){
@@ -80,9 +88,54 @@ fitParList <- function(fit){
     if(length(template[[nm]]) == 0) next
     v <- if(nm %in% names(optpar)) optpar[names(optpar) == nm]
          else                       lp[names(lp) == nm]
-    if(length(v) == length(template[[nm]])) template[[nm]][] <- v
+    if(length(v) == length(template[[nm]])){
+      template[[nm]][] <- v
+    }else if(length(v) > 0 && !is.null(fit$map[[nm]])){
+      m <- fit$map[[nm]]
+      on <- !is.na(m)
+      template[[nm]][on] <- v[as.integer(m)[on]]
+    }
   }
   template
+}
+
+##' Internal: draw log-recruitment for the forecast years from a fitted dsem
+##' (srmode 3). The dsem is extended to the forecast horizon and the missing
+##' cells (logN1 after year.base and covariates without a value in
+##' \code{future}) are drawn from their Gaussian conditional given the rest.
+##' logN1 in year.base is \code{logR0}, one value per simulation.
+##' Returns a \code{length(logR0)} x \code{(ns - 1)} matrix.
+##' @keywords internal
+##' @noRd
+dsemSimLogR <- function(fit, pl, yIdx, ns, logR0, future){
+  vars <- colnames(pl$x_tj)
+  nT <- yIdx + ns - 1L
+  X <- matrix(NA_real_, nT, length(vars),
+              dimnames = list(fit$data$years[1] + seq_len(nT) - 1, vars))
+  X[1:yIdx, ] <- pl$x_tj[1:yIdx, ]
+  X[1:yIdx, "logN1"] <- pl$logN[1:yIdx, 1]
+  if(!is.null(future)){
+    fut <- future[future$Year %in% rownames(X)[-(1:yIdx)], , drop = FALSE]
+    covs <- setdiff(names(fut), "Year")
+    X[as.character(fut$Year), covs] <- as.matrix(fut[covs])
+  }
+
+  model <- read_model(fit$conf$dsem_specification, times = seq_len(nT),
+                      variables = vars, covs = vars, quiet = TRUE)
+  ram <- dsem_make_matrices(pl$beta_z, model, seq_len(nT), vars)
+  IminusP <- diag(nT * length(vars)) - as.matrix(ram$P_kk)
+  Q <- t(IminusP) %*% solve(crossprod(as.matrix(ram$G_kk)), IminusP)
+
+  x <- as.vector(X)
+  u <- is.na(x)
+  mu <- rep(pl$mu_j, each = nT)
+  iR <- (match("logN1", vars) - 1L) * nT + seq_len(nT)
+  xk <- matrix(x[!u], sum(!u), length(logR0))
+  xk[match(iR[yIdx], which(!u)), ] <- logR0
+  Quu <- Q[u, u, drop = FALSE]
+  draws <- mu[u] - solve(Quu, Q[u, !u, drop = FALSE] %*% (xk - mu[!u])) +
+           backsolve(chol(Quu), matrix(stats::rnorm(sum(u) * length(logR0)), sum(u)))
+  t(draws[match(iR[-(1:yIdx)], which(u)), , drop = FALSE])
 }
 
 samRmvnorm <- function(n, mu, Sigma){
@@ -171,6 +224,7 @@ forecast.sam <- function(fit,
                          splitLD = FALSE,
                          estimate = stats::median,
                          useRproc = FALSE,
+                         dsemFuture = fit$data$dsem_timeseries,
                          ...){
 
   ns <- max(c(length(fscale), length(fval), length(catchval), length(landval)))
@@ -199,7 +253,7 @@ forecast.sam <- function(fit,
   if(useRproc){
     if(!is.null(fit$logSRfun))
       stop("useRproc not implemented for a custom logSRfun")
-    if(!(dat$srmode %in% c(0, 1, 2, 62, 102)))
+    if(!(dat$srmode %in% c(0, 1, 2, 3, 62, 102)))
       stop("useRproc not implemented for srmode ", dat$srmode)
     sdRproc <- exp(pl$logSdLogN[1])
     if(dat$srmode %in% c(1, 2)){
@@ -347,6 +401,8 @@ forecast.sam <- function(fit,
     Nmat <- matrix(rep(baseN, each = Nsim), nrow = Nsim, ncol = nages)
     Fmat <- matrix(rep(baseF, each = Nsim), nrow = Nsim, ncol = nages)
   }
+  dsemLogR <- if(useRproc && dat$srmode == 3 && ns > 1)
+    dsemSimLogR(fit, pl, yIdx, ns, log(Nmat[, 1]), dsemFuture) else NULL
 
   resampleN <- function(n){
     if(deterministic) rep(mean(recpool), n) else sample(recpool, n, replace = TRUE)
@@ -397,6 +453,8 @@ forecast.sam <- function(fit,
       Nnew <- matrix(0, Nsim, nages)
       if(deterministic){
         Nnew[, 1] <- mean(recpool)
+      }else if(useRproc && dat$srmode == 3){
+        Nnew[, 1] <- exp(dsemLogR[, i - 1])
       }else if(useRproc){
         logRprev <- log(Nmat[, 1])
         logRmean <- if(dat$srmode == 0){

@@ -139,7 +139,7 @@ defpar <- function(data, conf, spinoutyear = 10){
       times = as.numeric(dat$dsem_timeseries[,'Year']),
       variables = colnames(dsem_timeseries),
       covs = colnames(dsem_timeseries),
-      quiet = FALSE
+      quiet = TRUE
     )
     par$beta_z = rep(1, max(model$parameter))
     par$x_tj = ifelse( is.na(dsem_timeseries), rnorm(prod(dim(dsem_timeseries))), dsem_timeseries )

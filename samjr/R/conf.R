@@ -381,6 +381,8 @@ saveConf <- function(x, file = "", overwrite = FALSE){
       out <- c(out,
                paste("# Possible values are:", paste0('"', levels(v), '"', collapse = " ")),
                paste0(" ", paste0('"', as.character(v), '"', collapse = " ")))
+    }else if(is.character(v)){
+      out <- c(out, paste0(" ", paste0('"', v, '"', collapse = " ")))
     }else{
       out <- c(out, formatValues(v, colLabels(nm, v), rowLabels(nm, v)))
     }

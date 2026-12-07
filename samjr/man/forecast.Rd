@@ -27,6 +27,7 @@ forecast(fit, ...)
   splitLD = FALSE,
   estimate = stats::median,
   useRproc = FALSE,
+  dsemFuture = fit$data$dsem_timeseries,
   ...
 )
 }
@@ -75,11 +76,19 @@ its own trajectory from the fitted process.}
 recruitment by simulating the fitted recruitment process instead of
 resampling \code{rec.years}. Implemented for
 \code{stockRecruitmentModelCode} 0 (random walk), 1 (Ricker), 2
-(Beverton-Holt), 62 (AR(1)) and 102 (AR(1) with \code{wsc} in the mean;
-needs \code{wsc} for every forecast year but the last). For Ricker and
-Beverton-Holt the recruitment in year \code{y} uses the simulated SSB in
-year \code{y - minAge}, or the estimated SSB when that year is before
-\code{year.base}; \code{minAge = 0} is not supported.}
+(Beverton-Holt), 3 (dsem), 62 (AR(1)) and 102 (AR(1) with \code{wsc} in
+the mean; needs \code{wsc} for every forecast year but the last). For
+Ricker and Beverton-Holt the recruitment in year \code{y} uses the
+simulated SSB in year \code{y - minAge}, or the estimated SSB when that
+year is before \code{year.base}; \code{minAge = 0} is not supported. For
+dsem, recruitment is drawn from the fitted dsem conditional on the fitted
+years and the covariates in \code{dsemFuture}.}
+
+\item{dsemFuture}{\code{data.frame} with a \code{Year} column and dsem
+covariate columns giving covariate values after \code{year.base}
+(default the fit's \code{dsem_timeseries}). Covariates without a value
+are simulated from the fitted dsem. Only used with \code{useRproc} and
+\code{stockRecruitmentModelCode} 3.}
 }
 \value{
 an object of class \code{samforecast} - a list of per-year
@@ -99,7 +108,7 @@ biology (M, SW, MO, PF, PM, LF, LW) is averaged over \code{ave.years}
 (or taken from observations when present); recruitment is sampled
 (or averaged in \code{deterministic} mode) from the assessment-estimated
 recruits in \code{rec.years}, or simulated from the fitted recruitment
-process with \code{useRproc}.
+process (including a fitted dsem) with \code{useRproc}.
 }
 \details{
 Implemented options: \code{fscale}, \code{fval}, \code{catchval},

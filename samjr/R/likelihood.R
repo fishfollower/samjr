@@ -174,7 +174,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
         times = seq_len(nrow(x_tj)),
         variables = colnames(dsem_timeseries),
         covs = colnames(x_tj),
-        quiet = FALSE
+        quiet = TRUE
       )
       ram = dsem_make_matrices(
         beta_p = beta_z,

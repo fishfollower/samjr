@@ -1,4 +1,4 @@
-srCodes <- c(0, 1, 2, 62, 102)
+srCodes <- c(0, 1, 2, 3, 62, 102)
 nPeel <- 15
 resFile <- "recpred.out"
 source("script.R")
@@ -6,14 +6,16 @@ source("script.R")
 ## One page per prediction horizon. Each page has one panel per SR code with
 ## full run R and the predictions, plus a panel with the log prediction errors.
 ## Axes are shared across pages so the horizons can be compared directly.
-modeCol <- c(sr0 = "#1f5fa8", sr1 = "#eda100", sr2 = "#e87ba4", sr62 = "#4fb0e0", sr102 = "#8c564b")
+modeCol <- c(sr0 = "#1f5fa8", sr1 = "#eda100", sr2 = "#e87ba4", sr3 = "#3a9e4f", sr62 = "#4fb0e0", sr102 = "#8c564b")
 modeName <- c(sr0 = "SR code 0 (random walk)", sr1 = "SR code 1 (Ricker)",
-              sr2 = "SR code 2 (Beverton-Holt)", sr62 = "SR code 62 (AR(1))",
+              sr2 = "SR code 2 (Beverton-Holt)", sr3 = "SR code 3 (dsem: with WSC)",
+              sr62 = "SR code 62 (AR(1))",
               sr102 = "SR code 102 (AR(1) with WSC in mean)")
 modeFormula <- list(
   sr0 = quote(log~R[y] == log~R[y-1] + epsilon[y]),
   sr1 = quote(log~R[y] == a + log~SSB[y-1] - e^b*SSB[y-1] + epsilon[y]),
   sr2 = quote(log~R[y] == a + log~SSB[y-1] - log(1 + e^b*SSB[y-1]) + epsilon[y]),
+  sr3 = quote(log~R[y] == log~R[y-1] + beta*(WSC[y] - mu[WSC]) + epsilon[y]),
   sr62 = quote(log~R[y] == mu + rho*(log~R[y-1] - mu) + epsilon[y]),
   sr102 = quote(log~R[y] == (1 - rho)*(mu + alpha~WSC[y-1]) + rho~log~R[y-1] + epsilon[y])
 )
@@ -31,12 +33,13 @@ yLim <- range(unlist(lapply(names(recPred), function(m)
 yTicks <- c(0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500)
 yTicks <- yTicks[yTicks >= yLim[1] & yTicks <= yLim[2]]
 errLim <- range(unlist(lapply(recPred, function(r) r$logErr)), 0)
-errLim <- errLim + c(-0.1, 0.9) * diff(errLim)
+errLim <- errLim + c(-0.1, 0.18 * length(models)) * diff(errLim)
 off <- setNames(seq(-0.32, 0.32, length.out = length(models)), models)
+nRow <- ceiling((length(models) + 1) / 2)
 
 plotStep <- function(h){
   pred <- lapply(recPred, function(r) r[r$step == h, ])
-  layout(matrix(1:6, 3, byrow = TRUE))
+  layout(matrix(seq_len(2 * nRow), nRow, byrow = TRUE))
   par(mar = c(4, 4.5, 3.4, 1), mgp = c(2.6, 0.7, 0), cex = 0.9, oma = c(0, 0, 1.8, 0))
   for(m in names(pred)){
     r <- pred[[m]]
@@ -72,6 +75,6 @@ plotStep <- function(h){
         side = 3, outer = TRUE, line = 0.3, font = 2, cex = 1.1)
 }
 
-pdf("recpred.pdf", width = 11, height = 11)
+pdf("recpred.pdf", width = 11, height = 11 * nRow / 3)
 for(h in seq_len(nStep)) plotStep(h)
 dev.off()

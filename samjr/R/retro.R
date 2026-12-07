@@ -65,6 +65,8 @@ reduce <- function(data, year = NULL, fleet = NULL, age = NULL, conf = NULL){
   data$landFrac        <- cutMat(data$landFrac)
   if(!is.null(data$wsc))
     data$wsc <- data$wsc[as.integer(rownames(data$wsc)) >= min(data$years), , drop = FALSE]
+  if(!is.null(data$dsem_timeseries))
+    data$dsem_timeseries <- data$dsem_timeseries[data$dsem_timeseries$Year %in% data$years, , drop = FALSE]
 
   data$aux[, "fleet"] <- match(data$aux[, "fleet"], suf)
   data$minAgePerFleet <- tapply(as.integer(data$aux[, "age"]),
@@ -120,7 +122,9 @@ reduce <- function(data, year = NULL, fleet = NULL, age = NULL, conf = NULL){
 ##' @param fit a fitted \code{sam} object.
 ##' @param year,fleet vectors of years / fleets to drop (paired).
 ##' @param map optional \code{map} list forwarded to \code{\link{sam.fit}};
-##' defaults to \code{fit$map}.
+##' defaults to \code{fit$map}. Entries whose length no longer matches the
+##' reduced data (such as the dsem \code{x_tj}) are replaced by the map from
+##' \code{\link{defpar}}.
 ##' @param lower,upper optional named numeric vectors of parameter bounds
 ##' forwarded to \code{\link{sam.fit}}; default to \code{fit$low} and
 ##' \code{fit$hig}.
@@ -145,6 +149,10 @@ runwithout.sam <- function(fit, year = NULL, fleet = NULL,
   conf <- loadConf(data, fakefile, patch = TRUE)
   close(fakefile)
   par <- defpar(data, conf)
+  newMap <- attr(par, "map")
+  for(nm in names(map)){
+    if(length(map[[nm]]) != length(par[[nm]])) map[[nm]] <- newMap[[nm]]
+  }
   carry <- intersect(names(par), names(fit$pl))
   carry <- setdiff(carry, c("logN", "logF", "logSW", "logCW",
                             "logitMO", "logNM", "missing"))

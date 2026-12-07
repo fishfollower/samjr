@@ -26,7 +26,9 @@ runwithout(fit, year, fleet, ...)
 \item{...}{extra arguments forwarded to \code{\link{sam.fit}}.}
 
 \item{map}{optional \code{map} list forwarded to \code{\link{sam.fit}};
-defaults to \code{fit$map}.}
+defaults to \code{fit$map}. Entries whose length no longer matches the
+reduced data (such as the dsem \code{x_tj}) are replaced by the map from
+\code{\link{defpar}}.}
 
 \item{lower, upper}{optional named numeric vectors of parameter bounds
 forwarded to \code{\link{sam.fit}}; default to \code{fit$low} and
