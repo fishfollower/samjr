@@ -84,11 +84,11 @@ year is before \code{year.base}; \code{minAge = 0} is not supported. For
 dsem, recruitment is drawn from the fitted dsem conditional on the fitted
 years and the covariates in \code{dsemFuture}.}
 
-\item{dsemFuture}{\code{data.frame} with a \code{Year} column and dsem
-covariate columns giving covariate values after \code{year.base}
-(default the fit's \code{dsem_timeseries}). Covariates without a value
-are simulated from the fitted dsem. Only used with \code{useRproc} and
-\code{stockRecruitmentModelCode} 3.}
+\item{dsemFuture}{\code{data.frame} with a \code{Year} column and all dsem
+covariate columns, giving covariate values after \code{year.base}
+(default the fit's \code{dsem_timeseries}). Missing years and \code{NA}
+values are simulated from the fitted dsem. Only used with \code{useRproc}
+and \code{stockRecruitmentModelCode} 3.}
 }
 \value{
 an object of class \code{samforecast} - a list of per-year

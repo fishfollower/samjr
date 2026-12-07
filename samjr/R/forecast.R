@@ -55,11 +55,11 @@
 ##' year is before \code{year.base}; \code{minAge = 0} is not supported. For
 ##' dsem, recruitment is drawn from the fitted dsem conditional on the fitted
 ##' years and the covariates in \code{dsemFuture}.
-##' @param dsemFuture \code{data.frame} with a \code{Year} column and dsem
-##' covariate columns giving covariate values after \code{year.base}
-##' (default the fit's \code{dsem_timeseries}). Covariates without a value
-##' are simulated from the fitted dsem. Only used with \code{useRproc} and
-##' \code{stockRecruitmentModelCode} 3.
+##' @param dsemFuture \code{data.frame} with a \code{Year} column and all dsem
+##' covariate columns, giving covariate values after \code{year.base}
+##' (default the fit's \code{dsem_timeseries}). Missing years and \code{NA}
+##' values are simulated from the fitted dsem. Only used with \code{useRproc}
+##' and \code{stockRecruitmentModelCode} 3.
 ##' @param ... unused.
 ##' @return an object of class \code{samforecast} - a list of per-year
 ##' simulation outputs. Two key attributes:
@@ -100,42 +100,32 @@ fitParList <- function(fit){
 }
 
 ##' Internal: draw log-recruitment for the forecast years from a fitted dsem
-##' (srmode 3). The dsem is extended to the forecast horizon and the missing
-##' cells (logN1 after year.base and covariates without a value in
-##' \code{future}) are drawn from their Gaussian conditional given the rest.
-##' logN1 in year.base is \code{logR0}, one value per simulation.
+##' (srmode 3). The NA cells of the extended dsem (logN1 after year.base and
+##' unknown covariates) are drawn from their Gaussian conditional given the
+##' rest, with logN1 in year.base set to \code{logR0}, one per simulation.
 ##' Returns a \code{length(logR0)} x \code{(ns - 1)} matrix.
 ##' @keywords internal
 ##' @noRd
 dsemSimLogR <- function(fit, pl, yIdx, ns, logR0, future){
   vars <- colnames(pl$x_tj)
-  nT <- yIdx + ns - 1L
-  X <- matrix(NA_real_, nT, length(vars),
-              dimnames = list(fit$data$years[1] + seq_len(nT) - 1, vars))
-  X[1:yIdx, ] <- pl$x_tj[1:yIdx, ]
+  fut <- future[match(fit$data$years[yIdx] + seq_len(ns - 1), future$Year), ]
+  fut$logN1 <- NA
+  X <- rbind(pl$x_tj[1:yIdx, , drop = FALSE], as.matrix(fut[vars]))
   X[1:yIdx, "logN1"] <- pl$logN[1:yIdx, 1]
-  if(!is.null(future)){
-    fut <- future[future$Year %in% rownames(X)[-(1:yIdx)], , drop = FALSE]
-    covs <- setdiff(names(fut), "Year")
-    X[as.character(fut$Year), covs] <- as.matrix(fut[covs])
-  }
 
-  model <- read_model(fit$conf$dsem_specification, times = seq_len(nT),
-                      variables = vars, covs = vars, quiet = TRUE)
-  ram <- dsem_make_matrices(pl$beta_z, model, seq_len(nT), vars)
-  IminusP <- diag(nT * length(vars)) - as.matrix(ram$P_kk)
-  Q <- t(IminusP) %*% solve(crossprod(as.matrix(ram$G_kk)), IminusP)
+  tt <- seq_len(nrow(X))
+  ram <- dsem_make_matrices(pl$beta_z, read_model(fit$conf$dsem_specification, tt, vars, vars, quiet = TRUE), tt, vars)
+  IP <- diag(length(X)) - as.matrix(ram$P_kk)
+  Q <- t(IP) %*% solve(crossprod(as.matrix(ram$G_kk)), IP)
 
-  x <- as.vector(X)
-  u <- is.na(x)
-  mu <- rep(pl$mu_j, each = nT)
-  iR <- (match("logN1", vars) - 1L) * nT + seq_len(nT)
-  xk <- matrix(x[!u], sum(!u), length(logR0))
-  xk[match(iR[yIdx], which(!u)), ] <- logR0
-  Quu <- Q[u, u, drop = FALSE]
-  draws <- mu[u] - solve(Quu, Q[u, !u, drop = FALSE] %*% (xk - mu[!u])) +
-           backsolve(chol(Quu), matrix(stats::rnorm(sum(u) * length(logR0)), sum(u)))
-  t(draws[match(iR[-(1:yIdx)], which(u)), , drop = FALSE])
+  u <- is.na(c(X))
+  iR <- which(col(X) == match("logN1", vars))
+  mu <- rep(pl$mu_j, each = nrow(X))
+  x <- matrix(X, length(X), length(logR0))
+  x[iR[yIdx], ] <- logR0
+  x[u, ] <- mu[u] - solve(Q[u, u], Q[u, !u] %*% (x[!u, ] - mu[!u])) +
+            backsolve(chol(Q[u, u]), matrix(stats::rnorm(sum(u) * length(logR0)), sum(u)))
+  t(x[iR[-(1:yIdx)], , drop = FALSE])
 }
 
 samRmvnorm <- function(n, mu, Sigma){
