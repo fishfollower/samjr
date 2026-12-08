@@ -92,7 +92,8 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
   # placeholder so OBS() sees a complete data vector; the values come from 'missing'
   dat$logobs[naObs] <- 0
   function(par){
-    getAll(par, dat)
+    # RTMB's checkConsistency passes logobs as a parameter; OBS() picks it up from its own store
+    getAll(par[names(par) != "logobs"], dat)
     resFlag <- if(is.null(dat$resFlag)) 0L else as.integer(dat$resFlag)
     logobs <- OBS(logobs)
     osaMode <- inherits(logobs, "osa")
