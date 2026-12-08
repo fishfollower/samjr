@@ -29,7 +29,7 @@
 ##' random effects.
 ##' @export
 defpar <- function(data, conf, spinoutyear = 10){
-  dat <- toBabyDat(data, conf, spinoutyear = spinoutyear)
+  dat <- toJrDat(data, conf, spinoutyear = spinoutyear)
   par <- list()
   map = list()
   par$logSdLogN <- c(0, 0)

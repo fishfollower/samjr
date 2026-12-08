@@ -2,9 +2,16 @@
 % Please edit documentation in R/sim.R
 \name{simulate.sam}
 \alias{simulate.sam}
-\title{Conditionally simulate observations from a samjr fit}
+\title{Simulate observations from a samjr fit}
 \usage{
-\method{simulate}{sam}(object, nsim = 1, seed = NULL, full.data = TRUE, ...)
+\method{simulate}{sam}(
+  object,
+  nsim = 1,
+  seed = NULL,
+  full.data = TRUE,
+  conditional = TRUE,
+  ...
+)
 }
 \arguments{
 \item{object}{a fitted \code{sam} object from \code{\link{sam.fit}}.}
@@ -15,7 +22,13 @@
 
 \item{full.data}{if \code{TRUE} (default), each element is a full
 data list with simulated \code{logobs} replacing the original; if
-\code{FALSE}, only the raw RTMB simulate output is returned.}
+\code{FALSE}, only the raw RTMB simulate output is returned (with
+\code{conditional = FALSE} this includes the simulated \code{logN} and
+\code{logF}).}
+
+\item{conditional}{if \code{TRUE} (default), simulate observations
+conditional on the estimated states; if \code{FALSE}, simulate states
+and observations from the full model.}
 
 \item{...}{unused.}
 }
@@ -23,10 +36,16 @@ data list with simulated \code{logobs} replacing the original; if
 a list of length \code{nsim}.
 }
 \description{
-Simulates new observation vectors from a fitted samjr model holding
-every latent state (\code{logN}, \code{logF}, the missing-observation
-fills, and the biology processes \code{logSW}/\code{logCW}/
-\code{logitMO}/\code{logNM}) fixed at its estimated value. Only the
-observation distributions are redrawn, so RTMB never has to simulate
-the state-space recurrences.
+With \code{conditional = TRUE} (default), simulates new observation
+vectors holding every latent state (\code{logN}, \code{logF}, the
+missing-observation fills, and the biology processes
+\code{logSW}/\code{logCW}/\code{logitMO}/\code{logNM}) fixed at its
+estimated value. Only the observation distributions are redrawn.
+}
+\details{
+With \code{conditional = FALSE}, simulates from the full model:
+\code{logF}, \code{logN}, the missing-observation fills and the
+observations are all redrawn, with the initial states (flat priors) held
+at their estimates. Not available with the biology process models, dsem
+recruitment or tag fleets.
 }

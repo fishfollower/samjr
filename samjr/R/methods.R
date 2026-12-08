@@ -140,7 +140,7 @@ residuals.sam <- function(object, discrete = FALSE,
 procres <- function(fit, seed = 123456, ...){
   dat2 <- fit$dat
   dat2$resFlag <- 1L
-  f2 <- makeBabyLikelihood(dat2)
+  f2 <- makeJrLikelihood(dat2)
   randomVars <- c("logN", "logF", "missing")
   if(dat2$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
   if(dat2$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")

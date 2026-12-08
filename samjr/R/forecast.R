@@ -166,7 +166,7 @@ extendForBoundary <- function(fit, ns){
   origSpin <- origSpin - length(fit$data$years)
   newSpin  <- origSpin + ns
 
-  newDat <- toBabyDat(fit$data, fit$conf, spinoutyear = newSpin)
+  newDat <- toJrDat(fit$data, fit$conf, spinoutyear = newSpin)
 
   newPar <- oldPl
   pad <- function(M, k) rbind(M, matrix(0, nrow = k, ncol = ncol(M)))
@@ -175,7 +175,7 @@ extendForBoundary <- function(fit, ns){
   if(active$MO) newPar$logitMO <- pad(oldPl$logitMO, ns)
   if(active$NM) newPar$logNM   <- pad(oldPl$logNM,   ns)
 
-  newF <- makeBabyLikelihood(newDat)
+  newF <- makeJrLikelihood(newDat)
   randomVars <- c("logN", "logF", "missing")
   if(active$SW) randomVars <- c(randomVars, "logSW")
   if(active$CW) randomVars <- c(randomVars, "logCW")

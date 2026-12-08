@@ -34,17 +34,17 @@ par <- defpar(dat, conf)
 fit <- sam.fit(dat, conf, par)
 res <- residuals(fit)
 
-baby <- data.frame(year = res$year, fleet = res$fleet, age = res$age,
+jr <- data.frame(year = res$year, fleet = res$fleet, age = res$age,
                    residual = as.numeric(res$residual))
 sam  <- read.table("sam-residuals.dat", header = FALSE,
                    col.names = c("year", "fleet", "age", "residual"))
-mer  <- merge(baby, sam, by = c("year", "fleet", "age"),
-              suffixes = c(".B", ".S"))
-ok   <- is.finite(mer$residual.B) & is.finite(mer$residual.S)
-rho  <- cor(mer$residual.B[ok], mer$residual.S[ok])
+mer  <- merge(jr, sam, by = c("year", "fleet", "age"),
+              suffixes = c(".J", ".S"))
+ok   <- is.finite(mer$residual.J) & is.finite(mer$residual.S)
+rho  <- cor(mer$residual.J[ok], mer$residual.S[ok])
 
 con <- file("res.out", open = "w")
 cat("# residual correlation > 0.99:", rho > 0.99, "\n", file = con)
-cat("# baby residual correlation : ", format(round(rho, 4), nsmall = 4),
+cat("# jr residual correlation : ", format(round(rho, 4), nsmall = 4),
     "\n", file = con)
 close(con)

@@ -86,6 +86,7 @@ export(addRecruitmentCurve)
 export(catchplot)
 export(catchtable)
 export(caytable)
+export(consistency)
 export(corplot)
 export(dataplot)
 export(defcon)
@@ -163,6 +164,7 @@ importFrom(RTMB,
   AD,
   ADoverload,
   MakeADFun,
+  checkConsistency,
   oneStepPredict,
   sdreport
 )

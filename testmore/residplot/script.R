@@ -53,7 +53,7 @@ flat <- function(x, tag){
                value = as.numeric(x))
   }
 }
-baby <- rbind(
+jr <- rbind(
   flat(rp$bias,             "bias"),
   flat(rp$variance,         "variance"),
   flat(rp$correlation.age,  "corage"),
@@ -63,10 +63,10 @@ baby <- rbind(
 
 sam <- read.table("sam-residplot.dat", header = FALSE,
                   col.names = c("name", "value"))
-mer <- merge(baby, sam, by = "name", suffixes = c(".B", ".S"))
-ok    <- is.finite(mer$value.B) & is.finite(mer$value.S)
-rho   <- cor(mer$value.B[ok], mer$value.S[ok])
-mxabs <- max(abs(mer$value.B[ok] - mer$value.S[ok]))
+mer <- merge(jr, sam, by = "name", suffixes = c(".J", ".S"))
+ok    <- is.finite(mer$value.J) & is.finite(mer$value.S)
+rho   <- cor(mer$value.J[ok], mer$value.S[ok])
+mxabs <- max(abs(mer$value.J[ok] - mer$value.S[ok]))
 
 con <- file("res.out", open = "w")
 cat("# residplot correlation > 0.9999: ", rho   > 0.9999, "\n", sep = "", file = con)

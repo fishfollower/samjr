@@ -38,13 +38,13 @@ mret <- mohn(ret)
 lout <- leaveout(fit)
 
 con <- file("res.out", open = "w")
-cat("# baby logLik         :", format(round(as.numeric(logLik(fit)), 4), nsmall = 4), "\n", file = con)
-cat("# baby retro logLik   :",
+cat("# jr logLik         :", format(round(as.numeric(logLik(fit)), 4), nsmall = 4), "\n", file = con)
+cat("# jr retro logLik   :",
     paste(format(round(sapply(ret, function(f) as.numeric(logLik(f))), 4), nsmall = 4),
           collapse = " "), "\n", file = con)
-cat("# baby retro Mohn     :",
+cat("# jr retro Mohn     :",
     paste(format(round(mret, 4), nsmall = 4), collapse = " "), "\n", file = con)
-cat("# baby leaveout logLik:",
+cat("# jr leaveout logLik:",
     paste(format(round(sapply(lout, function(f) as.numeric(logLik(f))), 4), nsmall = 4),
           collapse = " "), "\n", file = con)
 close(con)

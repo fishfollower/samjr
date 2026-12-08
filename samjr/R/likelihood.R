@@ -80,14 +80,14 @@ ssbFun <- function(N, FF, M, SW, MO, PF, PM){
 ##' joint log likelihood (jnll), reports the per-fleet observation covariance
 ##' matrices and predicted observations, and ADREPORTs \code{logssb},
 ##' \code{logfbar}, \code{logR}, \code{logCatch}.
-##' @param dat the flattened \code{dat} list from \code{toBabyDat}.
+##' @param dat the flattened \code{dat} list from \code{toJrDat}.
 ##' @param logSRfun optional custom stock-recruitment function of \code{(S, pv)}
 ##'   returning predicted log-recruitment. When supplied it overrides the
 ##'   \code{srmode} recruitment and is evaluated as \code{logSRfun(ssbLag,
 ##'   logSRpar)} inside the AD tape.
 ##' @keywords internal
 ##' @noRd
-makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
+makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
   naObs <- is.na(dat$logobs)
   # placeholder so OBS() sees a complete data vector; the values come from 'missing'
   dat$logobs[naObs] <- 0
@@ -96,7 +96,8 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
     resFlag <- if(is.null(dat$resFlag)) 0L else as.integer(dat$resFlag)
     logobs <- OBS(logobs)
     osaMode <- inherits(logobs, "osa")
-    if(length(missing) > 0 && !osaMode){
+    simMode <- inherits(logN, "simref")
+    if(length(missing) > 0 && !osaMode && !simMode){
       logobs <- AD(logobs)
       logobs[naObs] <- missing
     }
@@ -107,6 +108,30 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
     sdS <- exp(logSdLogN[2])
     sdF <- exp(logsdF[keyVarFperState])
     sdO <- exp(logSdLogObs)
+    nF <- ncol(logF)
+    eyeF <- diag(nF)
+    if(fcormode == 0){
+      corMatF <- eyeF
+    }
+    if(fcormode == 1){
+      rhoF <- 2 * plogis(itrans_rho[1]) - 1
+      onesF <- matrix(1, nF, nF)
+      corMatF <- onesF * rhoF + eyeF * (1 - rhoF)
+    }
+    if(fcormode == 2){
+      rhoF <- 2 * plogis(itrans_rho[1]) - 1
+      distF <- abs(outer(seq_len(nF), seq_len(nF), "-"))
+      corMatF <- rhoF^distF
+    }
+    SigmaF <- tcrossprod(sdF, sdF) * corMatF
+    if(simMode){
+      if(stockWeightModel + catchWeightModel + matureModel + mortalityModel > 0 || srmode == 3 || any(isTag))
+        stop("Full simulation not implemented for biology process models, dsem or tag fleets")
+      simF <- logF$orig
+      for(y in 2:nrow) simF[y, ] <- samRmvnorm(1, simF[y - 1, ], SigmaF)
+      logF[] <- simF
+      logF <- simF
+    }
     hasF  <- keyF > 0
     logFF <- AD(matrix(0, nrow = nrow(logF), ncol = length(keyF)))
     logFF[, hasF] <- logF[, keyF[hasF]]
@@ -144,6 +169,30 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
       jnll <- jnll + nmRes$nll
       M <- nmRes$smoothed
       ADREPORT(logNM)
+    }
+
+    if(simMode){
+      simN <- logN$orig
+      rho <- if(srmode %in% c(62, 102)) 2 * plogis(ar1par[2]) - 1 else 0
+      if(srmode %in% c(62, 102)) simN[1, 1] <- rnorm(1, ar1par[1], sdR / sqrt(1 - rho^2))
+      for(y in 2:nrow){
+        z <- simN[y - 1, ] - F[y - 1, ] - M[y - 1, ]
+        predS <- z[-ncol]
+        predS[ncol - 1] <- log(exp(predS[ncol - 1]) + exp(z[ncol]))
+        simN[y, -1] <- rnorm(ncol - 1, predS, sdS)
+        ssbL <- ssbFun(exp(simN), exp(logFF), M, SW, MO, PF, PM)[max(y - minAge, 1)]
+        prevR <- simN[y - 1, 1]
+        predR <- if(!is.null(logSRfun)) logSRfun(ssbL, logSRpar) else switch(as.character(srmode),
+          "0"   = prevR,
+          "1"   = rickerpar[1] + log(ssbL) - exp(rickerpar[2]) * ssbL,
+          "2"   = bhpar[1] + log(ssbL) - log(1.0 + exp(bhpar[2]) * ssbL),
+          "62"  = ar1par[1] + rho * (prevR - ar1par[1]),
+          "102" = (1 - rho) * (ar1par[1] + ar1par[3] * wsc[y - 1]) + rho * prevR,
+          stop("srmode not supported in simulation"))
+        simN[y, 1] <- rnorm(1, predR, sdR)
+      }
+      logN[] <- simN
+      logN <- simN
     }
 
     ssb <- ssbFun(exp(logN), exp(logFF), M, SW, MO, PF, PM)
@@ -225,22 +274,6 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
       }
     }
 
-    nF <- ncol(logF)
-    eyeF <- diag(nF)
-    if(fcormode == 0){
-      corMatF <- eyeF
-    }
-    if(fcormode == 1){
-      rhoF <- 2 * plogis(itrans_rho[1]) - 1
-      onesF <- matrix(1, nF, nF)
-      corMatF <- onesF * rhoF + eyeF * (1 - rhoF)
-    }
-    if(fcormode == 2){
-      rhoF <- 2 * plogis(itrans_rho[1]) - 1
-      distF <- abs(outer(seq_len(nF), seq_len(nF), "-"))
-      corMatF <- rhoF^distF
-    }
-    SigmaF <- tcrossprod(sdF, sdF) * corMatF
     if(resFlag == 1L){
       resF <- AD(matrix(0, nrow = nF, ncol = nrow - 1L))
       Lf <- t(chol(SigmaF))
@@ -379,6 +412,7 @@ makeBabyLikelihood <- function(dat, conf, logSRfun = NULL){
         }
       }
     }
+    if(simMode && length(missing) > 0) missing[] <- logobs[naObs]
     if(any(isTag) && length(logitReleaseSurvival) > 0){
       maxAgeIdx <- length(age)
       for(i in which(isTag & !(osaMode & naObs))){

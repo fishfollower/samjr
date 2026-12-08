@@ -54,8 +54,8 @@ extractTables <- function(fit){
 
 ## --- 1. samjr ---
 suppressMessages(library(samjr))
-fitBaby <- setupAndFit()
-tabBaby <- extractTables(fitBaby)
+fitJr <- setupAndFit()
+tabJr <- extractTables(fitJr)
 
 ## --- 2. SAM stockassessment (loaded from snapshot) ---
 tabSAM <- readRDS("tabSAM.rds")
@@ -63,7 +63,7 @@ tabSAM <- readRDS("tabSAM.rds")
 ## --- 3. compare ---
 tol <- 1e-4
 cmp <- function(nm){
-  res <- all.equal(tabBaby[[nm]], tabSAM[[nm]],
+  res <- all.equal(tabJr[[nm]], tabSAM[[nm]],
                    tolerance = tol, check.attributes = FALSE)
   isTRUE(res)
 }

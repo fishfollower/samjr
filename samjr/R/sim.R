@@ -1,36 +1,51 @@
-##' Conditionally simulate observations from a samjr fit
+##' Simulate observations from a samjr fit
 ##'
-##' Simulates new observation vectors from a fitted samjr model holding
-##' every latent state (\code{logN}, \code{logF}, the missing-observation
-##' fills, and the biology processes \code{logSW}/\code{logCW}/
-##' \code{logitMO}/\code{logNM}) fixed at its estimated value. Only the
-##' observation distributions are redrawn, so RTMB never has to simulate
-##' the state-space recurrences.
+##' With \code{conditional = TRUE} (default), simulates new observation
+##' vectors holding every latent state (\code{logN}, \code{logF}, the
+##' missing-observation fills, and the biology processes
+##' \code{logSW}/\code{logCW}/\code{logitMO}/\code{logNM}) fixed at its
+##' estimated value. Only the observation distributions are redrawn.
+##'
+##' With \code{conditional = FALSE}, simulates from the full model:
+##' \code{logF}, \code{logN}, the missing-observation fills and the
+##' observations are all redrawn, with the initial states (flat priors) held
+##' at their estimates. Not available with the biology process models, dsem
+##' recruitment or tag fleets.
 ##'
 ##' @param object a fitted \code{sam} object from \code{\link{sam.fit}}.
 ##' @param nsim number of simulated data sets.
 ##' @param seed optional random seed.
 ##' @param full.data if \code{TRUE} (default), each element is a full
 ##' data list with simulated \code{logobs} replacing the original; if
-##' \code{FALSE}, only the raw RTMB simulate output is returned.
+##' \code{FALSE}, only the raw RTMB simulate output is returned (with
+##' \code{conditional = FALSE} this includes the simulated \code{logN} and
+##' \code{logF}).
+##' @param conditional if \code{TRUE} (default), simulate observations
+##' conditional on the estimated states; if \code{FALSE}, simulate states
+##' and observations from the full model.
 ##' @param ... unused.
 ##' @return a list of length \code{nsim}.
 ##' @method simulate sam
 ##' @importFrom stats simulate
 ##' @export
-simulate.sam <- function(object, nsim = 1, seed = NULL, full.data = TRUE, ...){
+simulate.sam <- function(object, nsim = 1, seed = NULL, full.data = TRUE, conditional = TRUE, ...){
   if(!is.null(seed)) set.seed(seed)
   data2 <- object$data
-  if(length(object$pl$missing) > 0){
-    naIdx <- which(is.na(data2$logobs))
-    data2$logobs[naIdx] <- object$pl$missing
+  if(conditional){
+    if(length(object$pl$missing) > 0){
+      naIdx <- which(is.na(data2$logobs))
+      data2$logobs[naIdx] <- object$pl$missing
+    }
+    dat <- toJrDat(data2, object$conf)
+    f   <- makeJrLikelihood(dat)
+    parameters <- object$pl
+    parameters$missing <- numeric(0)
+    objnew <- MakeADFun(f, parameters, random = NULL, silent = TRUE)
+    est <- objnew$par
+  }else{
+    objnew <- object$obj
+    est <- objnew$env$last.par.best
   }
-  dat <- toBabyDat(data2, object$conf)
-  f   <- makeBabyLikelihood(dat)
-  parameters <- object$pl
-  parameters$missing <- numeric(0)
-  objnew <- MakeADFun(f, parameters, random = NULL, silent = TRUE)
-  est <- objnew$par
   replicate(nsim, {
     sval <- objnew$simulate(est)
     if(full.data){
@@ -82,4 +97,24 @@ simstudy <- function(fit, nsim, ncores = parallel::detectCores()){
   attr(runs, "fit") <- fit
   class(runs) <- "samset"
   runs
+}
+
+##' Consistency check of the Laplace approximation for a samjr fit
+##'
+##' Runs \code{\link[RTMB]{checkConsistency}} on the fitted model object.
+##' Each replicate simulates \code{logF}, \code{logN}, the missing-value
+##' fills and the observations from the full model (initial states with flat
+##' priors held at their estimates), and evaluates the gradient of the joint
+##' and Laplace-approximated marginal likelihood at the true parameters.
+##' Not available with the biology process models, dsem recruitment or tag
+##' fleets.
+##' @param fit a fitted \code{sam} object.
+##' @param n number of simulations.
+##' @param ... passed to \code{\link[RTMB]{checkConsistency}}.
+##' @return a \code{checkConsistency} object; use \code{summary()} for the
+##' joint and marginal p-values and the estimated bias.
+##' @importFrom RTMB checkConsistency
+##' @export
+consistency <- function(fit, n = 100, ...){
+  checkConsistency(fit$obj, n = n, ...)
 }

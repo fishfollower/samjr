@@ -76,7 +76,7 @@ drawConvPlot <- function(nllVec, maxgrVec){
 ##' @return a list of arrays and integer keys.
 ##' @keywords internal
 ##' @noRd
-toBabyDat <- function(data, conf, spinoutyear = 10){
+toJrDat <- function(data, conf, spinoutyear = 10){
   dat <- list()
   dat$logobs      <- data$logobs
   dat$aux         <- data$aux
@@ -317,7 +317,7 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
                     rm.unidentified = FALSE, lower = NULL, upper = NULL,
                     newtonsteps = 3, run = TRUE, silent = FALSE,
                     convplot = FALSE, logSRfun = NULL, logSRinit = NULL, ...){
-  dat <- toBabyDat(data, conf)
+  dat <- toJrDat(data, conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
     if(is.null(logSRinit)) stop("logSRinit must be supplied when logSRfun is set")
@@ -327,7 +327,7 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
         map[[nm]] <- factor(rep(NA, length(parameters[[nm]])))
     }
   }
-  f <- makeBabyLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
+  f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)
   randomVars <- c("logN", "logF", "missing")
