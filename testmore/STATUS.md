@@ -20,7 +20,7 @@ make -j N testmore
 
 from the repository root.
 
-## Current status: all 33 pass
+## Current status: all 34 pass
 
 As of 2026-11-21 (`make testmore`).
 
@@ -87,3 +87,10 @@ saithe, data from `customsr`), and each year's Fbar equals
 `customsr` checks that a user-supplied `logSRfun` / `logSRinit`
 reproduces the built-in Ricker and Beverton-Holt fits (NEA saithe,
 1960-2020): same nll and same SR parameters at convergence.
+
+`dsim` fits the same data twice: with random-walk recruitment
+(`model.cfg`) and with dsem recruitment (`conf.cfg`,
+`stockRecruitmentModelCode` 3), where `$dsem_specification` gives
+log-recruitment a random walk plus an estimated slope on the
+`WSCt-1_JanDec_ERA5` covariate from `dsem_timeseries.csv`. It writes
+both parameter tables.

@@ -50,10 +50,24 @@ data: install
 
 readme: README.pdf
 
-# The Lua filter maps GitHub's ```math blocks and $`...`$ inline math to pandoc math.
-README.pdf: README.md
+# The Lua filter maps GitHub's ```math blocks and $`...`$ inline math to pandoc math,
+# and swaps the README's HTML badge (PNG, for GitHub) for the vector PDF wrapped right.
+README.pdf: README.md img/samjrBadge.pdf
 	@tmp=$$(mktemp --suffix=.lua); \
 	 printf '%s\n' \
+	   'function badge()' \
+	   '  return pandoc.Para({' \
+	   '    pandoc.RawInline("latex", [[\begin{wrapfigure}[7]{r}{1.35in}\vspace{-1.2\baselineskip}]]),' \
+	   '    pandoc.Image({}, "img/samjrBadge.pdf", "", pandoc.Attr("", {}, {{"width", "1.3in"}})),' \
+	   '    pandoc.RawInline("latex", [[\end{wrapfigure}]])})' \
+	   'end' \
+	   'function RawBlock(el)' \
+	   '  if el.format == "html" and el.text:match("samjrBadge") then return badge() end' \
+	   'end' \
+	   'function Para(el)' \
+	   '  local c = el.content' \
+	   '  if #c == 1 and c[1].t == "RawInline" and c[1].text:match("samjrBadge") then return badge() end' \
+	   'end' \
 	   'function CodeBlock(el)' \
 	   '  if el.classes:includes("math") then' \
 	   '    return pandoc.Para({pandoc.Math("DisplayMath", el.text)})' \
@@ -68,6 +82,7 @@ README.pdf: README.md
 	           -V geometry:margin=1in \
 	           -V colorlinks=true -V linkcolor=blue -V urlcolor=blue \
 	           -V 'header-includes=\usepackage{framed}' \
+	           -V 'header-includes=\usepackage{wrapfig}' \
 	           -V 'header-includes=\usepackage{xcolor}' \
 	           -V 'header-includes=\definecolor{shadecolor}{RGB}{240,240,240}' \
 	           -V 'header-includes=\renewenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}' \

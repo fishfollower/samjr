@@ -1,5 +1,7 @@
 # samjr
 
+<img src="img/samjrBadge.png" align="right" width="140" alt="samjr badge">
+
 A minimal, pure-R reimplementation of the
 [State-space Assessment Model (SAM)](https://github.com/fishfollower/SAM)
 built on top of [RTMB](https://kaskr.r-universe.dev/RTMB).
@@ -7,14 +9,14 @@ samjr trades C++ for readable R while keeping bit-identical fits to SAM
 on every test case shipped with the package.
 
 > **Status.** A small subset of SAM, with the canonical North Sea cod
-> workflow as the reference example. All 33 testmore scripts pass,
+> workflow as the reference example. All 34 testmore scripts pass,
 > covering fits, tables, residuals, forecasts, reference points and
 > harvest control rules; see [`testmore/STATUS.md`](testmore/STATUS.md).
 
 ## Why samjr?
 
 * **Readable.** The full state-space likelihood lives in
-  [`samjr/R/likelihood.R`](samjr/R/likelihood.R) (under 400 lines of base R).
+  [`samjr/R/likelihood.R`](samjr/R/likelihood.R) (under 500 lines of base R).
 * **Hackable.** Want to tweak the recruitment model, the F correlation,
   or add a new biology process? Edit one R file and reinstall. No
   recompilation, no TMB template gymnastics.
@@ -263,7 +265,8 @@ $\phi$'s. Estimation is the standard Laplace approximation provided by
 RTMB:
 
 ```r
-obj <- RTMB::MakeADFun(makeLikelihood(dat), parameters,
+dat <- samjr:::toJrDat(data, conf)
+obj <- RTMB::MakeADFun(samjr:::makeJrLikelihood(dat, conf), parameters,
                        random = c("logN", "logF", ...))
 opt <- nlminb(obj$par, obj$fn, obj$gr)
 sdr <- RTMB::sdreport(obj)
@@ -271,6 +274,35 @@ sdr <- RTMB::sdreport(obj)
 
 `sam.fit` wraps that with sensible defaults (3 Newton steps,
 parameter-name-aware bounds, and an `sdreport` with joint precision).
+
+### Simulation and consistency checks
+
+```r
+simulate(fit, nsim = 10)                       # conditional: states fixed, new observations
+simulate(fit, nsim = 10, conditional = FALSE)  # full: logF, logN and observations
+simstudy(fit, nsim = 10)                       # refit to conditional simulations
+
+chk <- consistency(fit, n = 200)               # RTMB::checkConsistency on the fit
+summary(chk)                                   # joint / marginal p-values and bias
+```
+
+The conditional simulation holds every latent state at its estimate and
+redraws only the observations. The full simulation draws $\log F$ and
+$\log N$ from the process equations above and then the observations
+given those states. The initial states $\log N_{\cdot,1}$ and
+$\log F_1$ have flat priors and are held at their estimates, except
+under AR(1) recruitment (`srmode` 62 and 102), where the first
+recruitment is drawn from the stationary distribution. Missing
+observations are simulated like the others. With `full.data = FALSE`
+the raw RTMB output is returned, including the simulated $\log N$ and
+$\log F$.
+
+`consistency` runs `RTMB::checkConsistency` on the fit using the full
+simulation. A small joint p-value means the simulation does not match
+the likelihood; the marginal p-value and the estimated bias assess the
+Laplace approximation. Full simulation, and therefore `consistency`, is
+not available with the GMRF biology processes, dsem recruitment
+(`srmode = 3`) or tag fleets.
 
 ## Tables, plots, and forecasting
 
@@ -298,7 +330,8 @@ parameter-name-aware bounds, and an `sdreport` with joint precision).
 | `addRecruitmentCurve` | overlay the fitted SR curve (with CI) on `srplot` |
 | `retro`, `runwithout`, `leaveout`, `mohn` | retrospective and leave-one-out tools |
 | `jit` | jitter starting values, refit |
-| `simulate`, `simstudy` | simulate from the fitted model / parametric bootstrap |
+| `simulate`, `simstudy` | conditional or full (`conditional = FALSE`) simulation from the fitted model / parametric bootstrap |
+| `consistency` | Laplace-approximation consistency check via `RTMB::checkConsistency` |
 | `c.sam` | combine multiple `sam` fits into a `samset` |
 | `coef`, `logLik`, `nobs`, `AIC`, `summary` | standard S3 methods on a `sam` fit |
 | `read.ices`, `read.surveys`, `read.data.files` | read ICES / SAM input files |
@@ -337,7 +370,7 @@ samjr/
     data/            # nscodData, nscodConf, nscodParameters
     man/             # roxygen-generated .Rd files
     tools/           # build-nscod-data.R
-  testmore/          # 33 end-to-end test cases (script.R + res.EXP)
+  testmore/          # 34 end-to-end test cases (script.R + res.EXP)
   Makefile           # see `make help`
 ```
 
