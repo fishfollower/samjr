@@ -149,6 +149,8 @@ $R(\cdot)$ is one of:
 * `srmode = 102`: AR(1) with a covariate in the mean,
   $`R(\cdot) = (1 - \rho)(\mu + \alpha\,\mathrm{wsc}_{y-1}) + \rho \log N_{a_{\min},\,y-1}`$,
   where `wsc` is read from an optional `wsc.dat` (or `setup.sam.data(wsc = )`);
+* `srmode = 3`: dsem, log-recruitment modelled jointly with covariate time
+  series (see [Recruitment as a dsem](#recruitment-as-a-dsem));
 * a user-supplied function: `sam.fit(..., logSRfun = function(S, pv) ...,
   logSRinit = )` sets $R(S)$ = `logSRfun(S, pv)` and overrides `srmode`.
   The parameter vector `pv` is estimated, with its length set by
@@ -176,6 +178,53 @@ $\rho_{ij}$ (`fcormode`):
 * `0` independent: $\rho_{ij} = \mathbf{1}\{i = j\}$;
 * `1` compound symmetry: $\rho_{ij} = \rho$;
 * `2` AR(1): $\rho_{ij} = \rho^{|i-j|}$.
+
+### Recruitment as a dsem
+
+With `srmode = 3` (`conf$stockRecruitmentModelCode <- 3`), log-recruitment
+is modelled jointly with covariate time series as a dynamic structural
+equation model (dsem). The years-by-variables matrix $X$ holds the
+covariates and, in column `logN1`, the log-recruitment
+$\log N_{a_{\min},y}$. Its distribution is the GMRF
+
+```math
+\mathrm{vec}(X) \sim \mathcal{N}\left(\mathrm{vec}(\mathbf{1}\mu^\top),\; Q^{-1}\right),
+\qquad
+Q = (I - P)^\top (G^\top G)^{-1} (I - P),
+```
+
+where $P$ holds the one-headed path coefficients (simultaneous or
+lagged) and $G$ the two-headed paths (standard deviations). The paths
+are given in dsem arrow notation in `conf$dsem_specification`, one per
+line as `from -> to, lag, parameter, start`. A parameter of `NA` fixes
+the coefficient at `start`, and a variance is added for every variable
+that has none. The `dsim` test case uses a random walk in
+log-recruitment plus an estimated effect of a covariate in the same
+year:
+
+```r
+conf$stockRecruitmentModelCode <- 3
+conf$dsem_specification <- "
+  logN1 -> logN1, 1, NA, 1
+  WSCt.1_JanDec_ERA5 -> logN1, 0, slope
+"
+```
+
+In a `.cfg` file the same specification is a quoted string under
+`$dsem_specification` (see `testmore/dsim/conf.cfg`). The covariates come
+from `dsem_timeseries.csv` (read by `read.data.files`) or the
+`dsem_timeseries` argument of `setup.sam.data`: a data frame with a `Year` column
+and one column per covariate, matched to the model years. Variable names
+must match the column names as `read.csv` makes them
+(`WSCt-1_JanDec_ERA5` becomes `WSCt.1_JanDec_ERA5`).
+
+Observed covariate values are fixed; missing values (`x_tj`) and the
+means $\mu$ (`mu_j`) are random effects, and the path coefficients
+(`beta_z`) are fixed effects. The recruitment variance comes from the
+dsem, so `defpar` maps off $\sigma_R$ (`logSdLogN[1]`). With
+`forecast(fit, ..., useRproc = TRUE)`, future recruitment is drawn from
+the fitted dsem given the covariates in `dsemFuture` (default: the fit's
+own series), and missing future covariate values are simulated.
 
 ### Observations
 
@@ -258,10 +307,11 @@ Toggle each process with `conf$stockWeightModel`,
 ### Estimation
 
 Random effects are
-$\log N$, $\log F$, plus the GMRF latent matrices and any imputed
-missing observations. Fixed effects are the sd / correlation
-parameters, $Q$, recruitment hyperparameters, and the GMRF means and
-$\phi$'s. Estimation is the standard Laplace approximation provided by
+$\log N$, $\log F$, plus the GMRF latent matrices, any imputed
+missing observations and, with dsem recruitment, the missing covariate
+values and the dsem means. Fixed effects are the sd / correlation
+parameters, $Q$, recruitment hyperparameters (including the dsem path
+coefficients), and the GMRF means and $\phi$'s. Estimation is the standard Laplace approximation provided by
 RTMB:
 
 ```r
@@ -345,9 +395,9 @@ $N_{a,y} = N_{a-1,\,y-1}\,e^{-Z_{a-1,\,y-1}}$ (with the oldest age
 accumulating as a plus group), where $Z_{a,y} = F_{a,y} + M_{a,y}$. The
 fitted joint precision is used to draw initial state perturbations,
 recruitment is resampled from `rec.years` (or, with `useRproc = TRUE`,
-simulated from the fitted recruitment process for `srmode` 0, 1, 2, 62
-and 102; Ricker and Beverton-Holt use the simulated SSB `minAge` years
-earlier), and biology can be either
+simulated from the fitted recruitment process for `srmode` 0, 1, 2,
+3 (dsem), 62 and 102; Ricker and Beverton-Holt use the simulated SSB
+`minAge` years earlier), and biology can be either
 averaged over `ave.years` or sampled from the GMRF process models.
 
 `referencepoints` locates deterministic reference points on a biology
@@ -396,7 +446,9 @@ samjr exists because of the work that went into
 [SAM](https://github.com/fishfollower/SAM) and
 [RTMB](https://kaskr.r-universe.dev/RTMB) - this package is a small
 pure-R restatement of the SAM model on top of RTMB and owes everything
-to those projects.
+to those projects. The dsem recruitment code
+([`samjr/R/dsem.R`](samjr/R/dsem.R)) is adapted from the
+[dsem](https://CRAN.R-project.org/package=dsem) package.
 
 ## License
 
