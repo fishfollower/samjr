@@ -1,7 +1,9 @@
 library(samjr)
 
+## Models: "sr<code>" fits that SR code, the names in dsemSpecs fit that dsem
+## (SR code 3), following the dsem versions of SR codes 0, 62 and 102 in s.R.
 ## Defaults for the test run; plotscript.R overrides these before sourcing.
-if(!exists("srCodes")) srCodes <- c(0, 3, 62, 102)
+if(!exists("modelNames")) modelNames <- c("sr0", "sr102","dsem102")
 if(!exists("nPeel")) nPeel <- 10
 if(!exists("resFile")) resFile <- "res.out"
 nStep <- 2
@@ -9,10 +11,19 @@ stepName <- c("one", "two")
 nSim <- 1000
 seedBase <- 2026
 wscScale <- 1e6
-dsemSpec <- "
-  logN1 -> logN1, 1, NA, 1
-  wsc -> logN1, 0, slope
-"
+dsemSpecs <- c(
+  dsem0 = "
+    logN1 -> logN1, 1, NA, 1
+    wsc -> logN1, 0, slope
+  ",
+  dsem62 = "
+    logN1 -> logN1, 1, rho
+  ",
+  dsem102 = "
+    logN1 -> logN1, 1, rho
+    wsc -> logN1, 1, slope
+  "
+)
 
 dat <- read.data.files(".")
 dat$wsc <- dat$wsc * wscScale
@@ -20,11 +31,15 @@ wscTs <- data.frame(Year = as.integer(rownames(dat$wsc)), wsc = dat$wsc[, 1])
 dat$dsem_timeseries <- merge(data.frame(Year = dat$years), wscTs, all.x = TRUE)
 conf <- loadConf(dat, "model.cfg")
 
-fitCode <- function(code){
-  cat("Fitting SR code", code, "\n")
+fitModel <- function(m){
+  cat("Fitting", m, "\n")
   cf <- conf
-  cf$stockRecruitmentModelCode <- code
-  if(code == 3) cf$dsem_specification <- dsemSpec
+  if(m %in% names(dsemSpecs)){
+    cf$stockRecruitmentModelCode <- 3
+    cf$dsem_specification <- dsemSpecs[[m]]
+  }else{
+    cf$stockRecruitmentModelCode <- as.integer(sub("^sr", "", m))
+  }
   sam.fit(dat, cf, defpar(dat, cf), silent = TRUE)
 }
 
@@ -42,8 +57,8 @@ predictRec <- function(f, seed){
   }))
 }
 
-fits <- lapply(srCodes, fitCode)
-names(fits) <- paste0("sr", srCodes)
+fits <- lapply(modelNames, fitModel)
+names(fits) <- modelNames
 
 recPred <- lapply(names(fits), function(m){
   cat("Running", nPeel, "peels for", m, "\n")
@@ -63,6 +78,6 @@ names(recPred) <- names(fits)
 predYears <- tapply(recPred[[1]]$year, recPred[[1]]$step, range, simplify = FALSE)
 rmse <- sapply(recPred, function(r) tapply(r$logErr, r$step, function(e) sqrt(mean(e^2))))
 out <- unlist(lapply(seq_len(nStep), function(h)
-  sprintf("SR code %-3d RMSE log(R) %s-year-ahead %d-%d: %.3f",
-          srCodes, stepName[h], predYears[[h]][1], predYears[[h]][2], rmse[h, ])))
+  sprintf("%-11s RMSE log(R) %s-year-ahead %d-%d: %.3f", sub("^sr", "SR code ", modelNames),
+          stepName[h], predYears[[h]][1], predYears[[h]][2], rmse[h, ])))
 writeLines(out, resFile)

@@ -1,23 +1,27 @@
-srCodes <- c(0, 1, 2, 3, 62, 102)
+modelNames <- c("sr0", "sr1", "sr2", "sr62", "sr102", "dsem0", "dsem62", "dsem102")
 nPeel <- 15
 resFile <- "recpred.out"
-source("script.R")
+source("longscript.R")
 
-## One page per prediction horizon. Each page has one panel per SR code with
+## One page per prediction horizon. Each page has one panel per model with
 ## full run R and the predictions, plus a panel with the log prediction errors.
 ## Axes are shared across pages so the horizons can be compared directly.
-modeCol <- c(sr0 = "#1f5fa8", sr1 = "#eda100", sr2 = "#e87ba4", sr3 = "#3a9e4f", sr62 = "#4fb0e0", sr102 = "#8c564b")
+modeCol <- c(sr0 = "#1f5fa8", sr1 = "#eda100", sr2 = "#e87ba4", sr62 = "#4fb0e0", sr102 = "#8c564b",
+             dsem0 = "#3a9e4f", dsem62 = "#7b4fb0", dsem102 = "#d6452b")
 modeName <- c(sr0 = "SR code 0 (random walk)", sr1 = "SR code 1 (Ricker)",
-              sr2 = "SR code 2 (Beverton-Holt)", sr3 = "SR code 3 (dsem: with WSC)",
-              sr62 = "SR code 62 (AR(1))",
-              sr102 = "SR code 102 (AR(1) with WSC in mean)")
+              sr2 = "SR code 2 (Beverton-Holt)", sr62 = "SR code 62 (AR(1))",
+              sr102 = "SR code 102 (AR(1) with WSC in mean)",
+              dsem0 = "dsem0 (random walk with WSC)", dsem62 = "dsem62 (AR(1))",
+              dsem102 = "dsem102 (AR(1) with lag-1 WSC)")
 modeFormula <- list(
   sr0 = quote(log~R[y] == log~R[y-1] + epsilon[y]),
   sr1 = quote(log~R[y] == a + log~SSB[y-1] - e^b*SSB[y-1] + epsilon[y]),
   sr2 = quote(log~R[y] == a + log~SSB[y-1] - log(1 + e^b*SSB[y-1]) + epsilon[y]),
-  sr3 = quote(log~R[y] == log~R[y-1] + beta*(WSC[y] - mu[WSC]) + epsilon[y]),
   sr62 = quote(log~R[y] == mu + rho*(log~R[y-1] - mu) + epsilon[y]),
-  sr102 = quote(log~R[y] == (1 - rho)*(mu + alpha~WSC[y-1]) + rho~log~R[y-1] + epsilon[y])
+  sr102 = quote(log~R[y] == (1 - rho)*(mu + alpha~WSC[y-1]) + rho~log~R[y-1] + epsilon[y]),
+  dsem0 = quote(log~R[y] == log~R[y-1] + beta*(WSC[y] - mu[WSC]) + epsilon[y]),
+  dsem62 = quote(log~R[y] == mu + rho*(log~R[y-1] - mu) + epsilon[y]),
+  dsem102 = quote(log~R[y] == mu + rho*(log~R[y-1] - mu) + beta*(WSC[y-1] - mu[WSC]) + epsilon[y])
 )
 models <- names(recPred)
 modeCol <- modeCol[models]
