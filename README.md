@@ -405,9 +405,18 @@ ckmrltable(fit)
 As with the age-based version `psi` is fixed by default and adds no estimated
 parameter; `conf$ckmrlEstimatePsi <- 1` estimates it. Unlike the age-based
 table, pairs from the *same* (year, length) cell are kept - two fish of equal
-length in one year need not be the same age. The plus group is not yet handled
-here: a fish at `maxAge` gets a single length-at-age distribution, where the
-age-based term marginalises over the ages it could really be.
+length in one year need not be the same age.
+
+A fish in the plus group is `maxAge` or older, so it is longer, more fecund
+and born earlier than `maxAge` alone implies. `conf$ckmrlPlusExtra` (default
+10) spreads the plus group over that many true ages beyond `maxAge`, with
+weights from the survival recursion, and length keeps growing along the von
+Bertalanffy curve. Checked against the kinship projection equation, setting it
+to 0 (plus-group fish taken as exactly `maxAge`) biased pairs involving large
+fish by up to a factor of 50, while covering all true ages reproduced the
+parent-offspring probabilities to rounding error. Choose it so that few
+plus-group fish survive beyond it, roughly 7 divided by the plus-group
+mortality for 0.1% accuracy.
 
 ### Estimation
 

@@ -39,7 +39,7 @@ ckmrlSettings <- function(conf){
        t0      = as.numeric(g("ckmrlT0", 0)),
        sdLogLength = as.numeric(g("ckmrlSdLogLength", 0.1)),
        refLength   = as.numeric(g("ckmrlRefLength", 50)),
-       plusExtra   = max(0L, as.integer(g("ckmrlPlusExtra", 0L))))
+       plusExtra   = max(0L, as.integer(g("ckmrlPlusExtra", 10L))))
 }
 
 ##' Internal: validate a length-based CKMR pair table.
@@ -242,6 +242,12 @@ ckmrlProb <- function(N, Z, MO, Csamp, psi, prep, omega = 1){
                        pgRaw[yb(y), kk-1L]*exp(-Za[yb(y), maxA]))
     wsum <- al(indices = list(y = years), SUMOVER = list(k = kset), pgRaw[y,k])
     Wpg  <- al(indices = list(y = years, k = kset), pgRaw[y,k]/wsum[y])
+    ## share of the plus group older than maxA + K, continuing the last class
+    ## geometrically at the plus-group mortality: if it is not small, K is too
+    ## short
+    sK   <- al(indices = list(y = years), exp(-Za[y, maxA]))
+    ckmrlPlusTail <- al(indices = list(y = years), Wpg[y, K]*sK[y]/(1 - sK[y]))
+    REPORT(ckmrlPlusTail)
     ## the plus-group column splits across its true ages; every other age is
     ## carried straight over. Maturity and mortality are not split, since a
     ## fish older than maxAge is still described by the plus group's rates.
@@ -485,6 +491,10 @@ ckmrltable.sam <- function(fit, ...){
   if(is.null(ck)) stop("this fit carries no length-based CKMR data")
   if(is.null(fit$rep$pPOPL))
     stop("no reported probabilities - was the fit run with usePOPL/useHSPL?")
+  tail <- fit$rep$ckmrlPlusTail
+  if(!is.null(tail) && max(tail) > 1e-3)
+    warning("up to ", signif(100 * max(tail), 2), "% of the plus group is older than ",
+            "maxAge + ckmrlPlusExtra; consider a larger conf$ckmrlPlusExtra")
   ret <- as.data.frame(ck[, c("year1", "len1", "year2", "len2", "nComp",
                               "nPOP", "nHSP")])
   ret$ePOP <- fit$rep$pPOPL * ck$nComp
