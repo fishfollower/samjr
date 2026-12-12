@@ -49,44 +49,11 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
   y1 <- as.integer(ckmr$year1); a1 <- as.integer(ckmr$age1)
   y2 <- as.integer(ckmr$year2); a2 <- as.integer(ckmr$age2)
   nPair <- length(y1)
-  c1 <- y1 - a1; c2 <- y2 - a2
 
   ## years in which the population has no reproductive output at all would
   ## give TRO == 0; such years cannot carry CKMR information.
   troPos <- rep(TRUE, nY)
   if(!is.null(propMat)) troPos <- rowSums(propMat > 0, na.rm = TRUE) > 0
-
-  ## ---- orientation: slot p = earlier cohort (candidate parent) ----
-  isFirst <- c1 < c2
-  py <- ifelse(isFirst, y1, y2); pa <- ifelse(isFirst, a1, a2)
-  jy <- ifelse(isFirst, y2, y1); ja <- ifelse(isFirst, a2, a1)
-
-  ## ---- parent-offspring ----
-  b    <- jy - ja                      # offspring birth year
-  lag  <- py - b                       # years from birth to parent sampling
-  bI   <- b  - minYear + 1L
-  pyI  <- py - minYear + 1L
-  paI  <- pa - minAge  + 1L
-  ## candidate parent ages at the birth year: a' with min(nA, a' + lag) == paI
-  aLo <- ifelse(paI < nA, paI - lag, pmax(1L, nA - lag))
-  aHi <- ifelse(paI < nA, paI - lag, nA)
-  popOK <- (lag >= 0L) &                                   # lethal sampling
-           (bI >= 1L) & (bI <= nY) & (pyI >= 1L) & (pyI <= nY) &
-           (paI >= 1L) & (paI <= nA) & (aLo >= 1L) & (aHi >= aLo)
-  popOK[is.na(popOK)] <- FALSE
-  popOK <- popOK & troPos[pmax(1L, pmin(nY, bI))]
-  if(!is.null(propMat)){
-    ## drop rows whose candidate parents are all immature (probability is
-    ## structurally zero, so they carry no information and would give dpois(0,0))
-    cs <- cbind(0, t(apply(matrix(as.numeric(propMat > 0 & !is.na(propMat)),
-                                  nY, nA), 1, cumsum)))
-    bC  <- pmin(nY, pmax(1L, bI))
-    loC <- pmin(nA, pmax(1L, aLo))
-    hiC <- pmin(nA, pmax(1L, aHi))
-    lo <- ifelse(popOK, cs[cbind(bC, loC)], 1)
-    hi <- ifelse(popOK, cs[cbind(bC, hiC + 1L)], 2)
-    popOK <- popOK & ((hi - lo) > 0)
-  }
 
   ## ---- half-sibling ----
   ## Both birth years enter this probability directly, and an animal recorded
@@ -168,12 +135,52 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
   isPlusPair <- (a1I == nA) & !is.na(a1I) | (a2I == nA) & !is.na(a2I)
   isPlusPair[is.na(isPlusPair)] <- FALSE
 
-  popRow <- which(popOK)
+  ## ---- parent-offspring ----
+  ## Every row is tried in both orientations: a plus-group animal's true
+  ## cohort can be earlier than its recorded one, so it can be the parent of an
+  ## animal with an earlier recorded cohort. An offspring in the plus group is
+  ## expanded over its candidate birth years, as for the half-siblings above,
+  ## and ckmrProb weights each term by the plus-group composition. A pair with
+  ## no plus-group member keeps a single term, since the other orientation
+  ## would need a parent born after its offspring.
+  ## Term columns: row, offspring birth year, lag from birth to parent
+  ## sampling, lowest and highest candidate parent age at birth, parent
+  ## sampling year, parent age class, plus-group node of the birth year (0 if
+  ## the offspring's age is known).
+  if(!is.null(propMat))
+    cs <- cbind(0, t(apply(matrix(as.numeric(propMat > 0 & !is.na(propMat)),
+                                  nY, nA), 1, cumsum)))
+  pAcc <- vector("list", 2L * nPair)
+  for(i in seq_len(nPair)){
+    if(!baseOK[i]) next
+    for(o in 1:2){
+      if(o == 1L){ pyi <- y1I[i]; pai <- a1I[i]; jyi <- y2I[i]; jai <- a2I[i] }
+      else       { pyi <- y2I[i]; pai <- a2I[i]; jyi <- y1I[i]; jai <- a1I[i] }
+      cj <- candBirth(jyi, jai)
+      if(!length(cj$b)) next
+      bj <- cj$b
+      lg <- pyi - bj                                      # lethal sampling: >= 0
+      ## candidate parent ages at the birth year: a' with min(nA, a' + lag) == pai
+      lo <- if(pai < nA) pai - lg else pmax(1L, nA - lg)
+      hi <- if(pai < nA) pai - lg else rep(nA, length(bj))
+      ok <- lg >= 0L & lo >= 1L & hi >= lo & troPos[bj]
+      ## drop terms whose candidate parents are all immature (structurally zero)
+      if(!is.null(propMat))
+        ok[ok] <- cs[cbind(bj[ok], hi[ok] + 1L)] - cs[cbind(bj[ok], lo[ok])] > 0
+      if(!any(ok)) next
+      pAcc[[2L * (i - 1L) + o]] <- cbind(i, bj[ok], lg[ok], lo[ok], hi[ok],
+                                         pyi, pai, cj$node[ok])
+    }
+  }
+  PT <- do.call(rbind, pAcc)
+  if(is.null(PT)) PT <- matrix(integer(0), nrow = 0, ncol = 8)
+  tSimple <- which(PT[, 4] == PT[, 5])
+  tPlus   <- which(PT[, 4] <  PT[, 5])
+
+  popRow <- sort(unique(PT[, 1]))
   hspRow <- which(hspOK)
   hspSimpleRow <- which(hspOK & !isPlusPair)     # both ages known exactly
   hspMargRow   <- which(hspOK &  isPlusPair)     # at least one plus-group animal
-  simple <- popRow[aLo[popRow] == aHi[popRow]]
-  plus   <- popRow[aLo[popRow] <  aHi[popRow]]
 
   ## ---- shared survival grid ----
   ## start years actually needed, and the largest lag over which a cohort has
@@ -192,9 +199,9 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
   bbD   <- bbB2 - bbB1
   simpleIdx <- if(length(sb1)) match(paste(sb1, sb2, sep = "."), ubb) else integer(0)
   exIdx     <- if(length(exB1)) match(paste(exB1, exB2, sep = "."), ubb) else integer(0)
-  uSet   <- sort(unique(c(bI[plus], bbB1)))
+  uSet   <- sort(unique(c(PT[tPlus, 2], bbB1)))
   nU     <- length(uSet)
-  maxLag <- max(c(lag[plus], bbD, 0L))
+  maxLag <- max(c(PT[tPlus, 3], bbD, 0L))
   zLin <- vector("list", maxLag)
   if(maxLag > 0L && nU > 0L){
     Uu <- rep(seq_len(nU), times = nA)     # u varies fastest
@@ -216,25 +223,53 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
   out <- list(nY = nY, nA = nA, nPair = nPair, nU = nU, maxLag = maxLag,
               zLin = zLin, popRow = popRow, hspRow = hspRow)
 
-  ## POP, non-plus-group parent: single candidate age, survival cancels
-  out$popSimpleRow    <- simple
-  out$popSimpleFecLin <- bI[simple] + (aLo[simple] - 1L) * nY
-  out$popSimpleTRO    <- bI[simple]
+  out$popNT <- nrow(PT)
 
-  ## POP, plus-group parent: average fecundity over the candidate age range
-  nP <- length(plus)
-  out$popPlusRow <- plus
+  ## POP terms, non-plus-group parent: single candidate age, survival cancels
+  out$popSimpleT      <- tSimple
+  out$popSimpleFecLin <- PT[tSimple, 2] + (PT[tSimple, 4] - 1L) * nY
+  out$popSimpleTRO    <- PT[tSimple, 2]
+
+  ## POP terms, plus-group parent: average fecundity over the candidate age range
+  nP <- length(tPlus)
+  out$popPlusT <- tPlus
   if(nP > 0L){
+    bP <- PT[tPlus, 2]
     Ap <- rep(seq_len(nA), each = nP)
-    out$popPlusLin   <- rep(bI[plus], times = nA) + (Ap - 1L) * nY
-    out$popPlusMask  <- as.numeric(Ap >= rep(aLo[plus], times = nA) &
-                                   Ap <= rep(aHi[plus], times = nA))
-    out$popPlusSurv  <- survLin(lag[plus], bI[plus], nP)
-    out$popPlusNpy   <- pyI[plus] + (paI[plus] - 1L) * nY
-    out$popPlusTRO   <- bI[plus]
+    out$popPlusLin   <- rep(bP, times = nA) + (Ap - 1L) * nY
+    out$popPlusMask  <- as.numeric(Ap >= rep(PT[tPlus, 4], times = nA) &
+                                   Ap <= rep(PT[tPlus, 5], times = nA))
+    out$popPlusSurv  <- survLin(PT[tPlus, 3], bP, nP)
+    out$popPlusNpy   <- PT[tPlus, 6] + (PT[tPlus, 7] - 1L) * nY
+    out$popPlusTRO   <- bP
   }else{
     out$popPlusLin <- out$popPlusMask <- out$popPlusSurv <- integer(0)
     out$popPlusNpy <- out$popPlusTRO <- integer(0)
+  }
+
+  ## terms for an offspring in the plus group carry its birth-year weight
+  isNode <- PT[, 8] > 0L
+  out$popNodeT  <- which(isNode)
+  out$popNodeId <- PT[isNode, 8]
+
+  ## rows with a single term are a direct gather; the rest are summed over a
+  ## rectangle padded with masked copies of term one
+  nPerRow <- tabulate(PT[, 1], nbins = nPair)
+  one <- which(nPerRow[PT[, 1]] == 1L)
+  out$popOneRow <- PT[one, 1]
+  out$popOneT   <- one
+  multi <- which(nPerRow[PT[, 1]] > 1L)
+  if(length(multi) > 0L){
+    mRow <- sort(unique(PT[multi, 1]))
+    mi   <- match(PT[multi, 1], mRow)
+    eNo  <- stats::ave(seq_along(mi), mi, FUN = seq_along)
+    nM <- length(mRow); maxE <- max(eNo)
+    pos <- (eNo - 1L) * nM + mi
+    idx <- rep(1L, nM * maxE); mask <- numeric(nM * maxE)
+    idx[pos] <- multi; mask[pos] <- 1
+    out$popMulti <- list(nM = nM, row = mRow, maxE = maxE, idx = idx, mask = mask)
+  }else{
+    out$popMulti <- list(nM = 0L, row = integer(0))
   }
 
   ## HSP, pairs whose members both have a known age: one term, weight one
@@ -338,9 +373,11 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
 ##' \deqn{P_{HSP} = \frac{4}{TRO_{b_1} TRO_{b_2}} \sum_a N_{a,b_1}\,
 ##'   fec_{a,b_1}\, fec_{\min(A, a + d), b_2}\, S(a, b_1 \to b_2).}
 ##' An animal recorded at the plus-group age has an unknown true age, so its
-##' birth year is only bounded above. For such pairs the expression above is
+##' birth year is only bounded above. For such pairs the expressions above are
 ##' averaged over the birth years the members could have had, weighted by the
-##' plus-group age composition implied by \eqn{N} and \eqn{Z}.
+##' plus-group age composition implied by \eqn{N} and \eqn{Z}. For
+##' \eqn{P_{POP}} both animals are tried as the parent, since a plus-group
+##' animal can be older than an animal with an earlier recorded cohort.
 ##'
 ##' @param N year-by-age abundance, already on the individual scale.
 ##' @param Z year-by-age total mortality.
@@ -372,17 +409,44 @@ ckmrProb <- function(N, Z, fec, prep){
     }
   }
 
-  if(length(prep$popSimpleRow) > 0L)
-    pPOP[prep$popSimpleRow] <-
-      2 * fec[prep$popSimpleFecLin] / TRO[prep$popSimpleTRO]
+  ## Plus-group birth-year weights, shared by both kin types. The composition
+  ## follows from the model's own plus-group accumulation - each year the
+  ## class gains those turning maxAge and keeps the survivors of last year's
+  ## class - so the number in the plus group at year y born in year b is
+  ##   N[y'-1, A-1] exp(-Z[y'-1, A-1]) exp(-sum_{k=y'}^{y-1} Z[k, A]),
+  ## with y' the year that cohort reached maxAge. The weights are normalised
+  ## within each sampling year (see ckmrPrep).
+  ckmrPlusWeight <- NULL
+  if(prep$nPlusNode > 0L){
+    cumZ <- as.vector(prep$hspCumL %*% Z[prep$hspZcol])
+    wv <- N[prep$wLin] * exp(-Z[prep$wLin]) *
+          exp(-(cumZ[prep$wCy] - cumZ[prep$wCyp]))
+    ckmrPlusWeight <- as.vector(prep$binMat %*% wv)
+    ckmrPlusWeight <- ckmrPlusWeight /
+                      as.vector(prep$normMat %*% ckmrPlusWeight)
+    REPORT(ckmrPlusWeight)
+  }
 
-  nP <- length(prep$popPlusRow)
-  if(nP > 0L){
-    X <- prep$popPlusMask * N[prep$popPlusLin] * fec[prep$popPlusLin] *
-         SURV[prep$popPlusSurv]
-    num <- as.vector(matrix(X, nP, nA) %*% ones)
-    pPOP[prep$popPlusRow] <-
-      2 * num / N[prep$popPlusNpy] / TRO[prep$popPlusTRO]
+  ## POP: one term per orientation and offspring birth year, summed per row
+  if(prep$popNT > 0L){
+    pT <- rep(zero, prep$popNT)
+    if(length(prep$popSimpleT) > 0L)
+      pT[prep$popSimpleT] <- 2 * fec[prep$popSimpleFecLin] / TRO[prep$popSimpleTRO]
+    nP <- length(prep$popPlusT)
+    if(nP > 0L){
+      X <- prep$popPlusMask * N[prep$popPlusLin] * fec[prep$popPlusLin] *
+           SURV[prep$popPlusSurv]
+      num <- as.vector(matrix(X, nP, nA) %*% ones)
+      pT[prep$popPlusT] <- 2 * num / N[prep$popPlusNpy] / TRO[prep$popPlusTRO]
+    }
+    if(length(prep$popNodeT) > 0L)
+      pT[prep$popNodeT] <- pT[prep$popNodeT] * ckmrPlusWeight[prep$popNodeId]
+    if(length(prep$popOneT) > 0L)
+      pPOP[prep$popOneRow] <- pT[prep$popOneT]
+    g <- prep$popMulti
+    if(g$nM > 0L)
+      pPOP[g$row] <- as.vector(matrix(pT[g$idx] * g$mask, g$nM, g$maxE) %*%
+                               rep(1, g$maxE))
   }
 
   nBB <- length(prep$hspBBTRO1)
@@ -395,25 +459,9 @@ ckmrProb <- function(N, Z, fec, prep){
       pHSP[prep$hspSimpleRow] <- pBB[prep$hspSimpleIdx]
   }
 
-  ## Pairs with a plus-group member: the same expression per candidate birth
-  ## year, averaged over the plus-group age composition. That composition
-  ## follows from the model's own plus-group accumulation - each year the
-  ## class gains those turning maxAge and keeps the survivors of last year's
-  ## class - so the number in the plus group at year y born in year b is
-  ##   N[y'-1, A-1] exp(-Z[y'-1, A-1]) exp(-sum_{k=y'}^{y-1} Z[k, A]),
-  ## with y' the year that cohort reached maxAge. Dividing by N[y, A] turns it
-  ## into P(born in b | observed in the plus group at y). The weights need not
-  ## sum to one: the shortfall is animals born before the model starts, whose
-  ## probability cannot be evaluated, and which contribute zero here just as
-  ## they do elsewhere.
+  ## HSP pairs with a plus-group member: the same expression per candidate
+  ## birth year, averaged with the plus-group weights above.
   if(any(vapply(prep$hspMarg, function(g) g$nM > 0L, logical(1)))){
-    cumZ <- as.vector(prep$hspCumL %*% Z[prep$hspZcol])
-    wv <- N[prep$wLin] * exp(-Z[prep$wLin]) *
-          exp(-(cumZ[prep$wCy] - cumZ[prep$wCyp]))
-    ckmrPlusWeight <- as.vector(prep$binMat %*% wv)
-    ckmrPlusWeight <- ckmrPlusWeight /
-                      as.vector(prep$normMat %*% ckmrPlusWeight)
-    REPORT(ckmrPlusWeight)
     for(g in prep$hspMarg){
       if(g$nM == 0L) next
       nME <- g$nM * g$maxE

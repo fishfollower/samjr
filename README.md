@@ -266,7 +266,13 @@ where $a'$ runs over the ages at $b$ that land in the observed class at $y_p$.
 Away from the plus group that is a single age and the expression collapses to
 $2\,fec_{a_p-\mathrm{lag},\,b}/\mathrm{TRO}_b$; in the plus group the adult's
 age at $b$ is only bounded below, so fecundity is averaged over the
-possibilities. For two animals born in $b_1 < b_2$,
+possibilities. An offspring recorded in the plus group has an unknown birth
+year as well: the expression is averaged over its candidate birth years with the
+plus-group weights described below, and since a plus-group animal can be older
+than an animal with an earlier recorded cohort, both animals of a pair are tried
+as the parent. Left out, these two corrections bias pairs with a plus-group
+offspring both up (the latest birth year, when the parent was oldest) and down
+(the missing direction). For two animals born in $b_1 < b_2$,
 
 ```math
 P_{\mathrm{HSP}} = \frac{4}{\mathrm{TRO}_{b_1}\mathrm{TRO}_{b_2}}
