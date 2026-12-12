@@ -99,8 +99,9 @@ rat <- function(col, rows, p){
 plusRow <- function(rows) rows[ckmr$age1[rows]==maxA | ckmr$age2[rows]==maxA]
 noPlus  <- function(rows) rows[ckmr$age1[rows]< maxA & ckmr$age2[rows]< maxA]
 r.pop        <- rat("nPOP", prep$popRow,        prob$pPOP)
-r.pop.simple <- rat("nPOP", prep$popSimpleRow,  prob$pPOP)
-r.pop.plus   <- rat("nPOP", prep$popPlusRow,    prob$pPOP)
+plusPOP <- unique(prep$popTermRow[prep$popPlusT])
+r.pop.simple <- rat("nPOP", setdiff(prep$popRow, plusPOP), prob$pPOP)
+r.pop.plus   <- rat("nPOP", plusPOP, prob$pPOP)
 r.hsp        <- rat("nHSP", prep$hspRow,        prob$pHSP)
 r.hsp.noplus <- rat("nHSP", noPlus(prep$hspRow),prob$pHSP)
 r.hsp.plus   <- rat("nHSP", plusRow(prep$hspRow),prob$pHSP)

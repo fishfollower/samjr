@@ -1,17 +1,17 @@
 base       580.2741
-nPOP       383
-nHSP       331
+nPOP       388
+nHSP       347
 npairs     946
-plusrows   158
-plusPOP    105
-babyMnil   19 5
-pop        1247.239
-hsp        1221.048
-pophsp     1887.979
-psi.pop    1.4816
-psi.hsp    1.5661
-psi.pophsp 1.5039
+plusrows   162
+plusPOP    102
+babyMnil   19 4
+pop        1254.026
+hsp        1221.842
+pophsp     1896.686
+psi.pop    1.2332
+psi.hsp    1.8156
+psi.pophsp 1.5356
 ssb.base   3361399
-ssb.pophsp 3254980
-ciratio    0.7155
+ssb.pophsp 3012082
+ciratio    0.6818
 plot       TRUE

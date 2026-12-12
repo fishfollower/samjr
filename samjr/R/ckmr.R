@@ -224,6 +224,7 @@ ckmrPrep <- function(ckmr, years, ages, propMat = NULL, plusExtra = 10L,
               zLin = zLin, popRow = popRow, hspRow = hspRow)
 
   out$popNT <- nrow(PT)
+  out$popTermRow <- PT[, 1]                       # pair row of each POP term
 
   ## POP terms, non-plus-group parent: single candidate age, survival cancels
   out$popSimpleT      <- tSimple

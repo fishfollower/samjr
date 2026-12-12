@@ -106,7 +106,8 @@ ssbT <-function(f){ s<-ssbtable(f); n<-nrow(s); s[n,] }
 wid  <-function(f){ s<-ssbT(f); (s[3]-s[2])/(function(){s0<-ssbT(fit0); s0[3]-s0[2]})() }
 
 ## how many pairs need the plus-group POP treatment under this design
-plusRows<-length(fitPH$dat$ckmrPrep$popPlusRow)
+prep<-fitPH$dat$ckmrPrep
+plusRows<-length(unique(prep$popTermRow[prep$popPlusT]))
 
 ## ---- figure, following the three panels at the end of ckmr/babyM.R ----
 ## baseline assessment in red, close-kin fit overlaid in blue, psi in the corner
