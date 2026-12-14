@@ -15,8 +15,8 @@ Description: Provides a small subset of the SAM stockassessment user interface
     intervals, plus stochastic harvest control rule projections (hcr,
     icesAdviceRule), mirroring SAM's stockassessment reference points.
 License: GPL-2
-Depends: R (>= 3.5.0), RTMB
-Imports: Matrix, methods, stats, utils, graphics, grDevices, parallel
+Depends: R (>= 3.5.0)
+Imports: RTMB, Matrix, methods, stats, utils, graphics, grDevices, parallel
 Suggests: ellipse
 Encoding: UTF-8
 LazyData: true
