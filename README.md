@@ -1,6 +1,6 @@
 # samjr
 
-<img src="img/samjrlogo.webp" align="right" width="140" alt="samjr badge">
+<img src="img/samjrlogo2.webp" align="right" width="140" alt="samjr badge">
 
 A minimal, pure-R reimplementation of the
 [State-space Assessment Model (SAM)](https://github.com/fishfollower/SAM)
