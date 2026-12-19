@@ -1,6 +1,6 @@
-# devtools::install_github( "fishfollower/samjr/samjr", force = TRUE )
-# devtools::install_local( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr\samjr)', force = TRUE )
-setwd( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr\testmore\whbrecpred)' )
+# devtools::install_github( "fishfollower/samjr/samjr@dsem_fixes", force = TRUE )
+devtools::install_local( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr2\samjr\samjr)', force = TRUE )
+setwd( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr2\samjr\testmore\whbrecpred)' )
 library(samjr)
 
 ## Models: "sr<code>" fits that SR code, the names in dsemSpecs fit that dsem
@@ -80,12 +80,12 @@ names(fits) <- modelNames
 # but predictRec seems wrong
 recPred <- lapply(names(fits), function(m){
   cat("Running", nPeel, "peels for", m, "\n")
-  if(m %in% names(dsemSpecs)){
-    randomVars = randomVarsDsem
-  }else{
-    randomVars = NULL
-  }
-  peels <- retro(fits[[m]], year = nPeel, randomVars = randomVars)
+  #if(m %in% names(dsemSpecs)){
+  #  randomVars = randomVarsDsem
+  #}else{
+  #  randomVars = NULL
+  #}
+  peels <- retro(fits[[m]], year = nPeel= # , randomVars = randomVars)
   #
   res <- as.data.frame(do.call(rbind, lapply(seq_len(nPeel), function(k) predictRec(peels[[k]], seedBase + k))))
   res <- res[res$year %in% fits[[m]]$data$years, ]

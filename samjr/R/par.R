@@ -149,6 +149,7 @@ defpar <- function(data, conf, spinoutyear = 10){
     start_z = tapply( as.numeric(model[which_nonzero,4]), INDEX=model[which_nonzero,5], mean )
     par$beta_z = ifelse( is.na(start_z), par$beta_z, start_z)
     # Other values
+    par$x_tj = ifelse( is.na(dsem_timeseries), rnorm(prod(dim(dsem_timeseries))), dsem_timeseries )
     par$mu_j = rep(0, ncol(dsem_timeseries))
     #
     map$x_tj = factor( ifelse(is.na(par$x_tj), seq_len(prod(dim(par$x_tj))), NA) )
