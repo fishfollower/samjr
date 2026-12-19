@@ -1,9 +1,10 @@
+#setwd( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr2\samjr\testmore\whbrecpred)' )
 library(samjr)
 
 ## Models: "sr<code>" fits that SR code, the names in dsemSpecs fit that dsem
 ## (SR code 3), following the dsem versions of SR codes 0, 62 and 102 in s.R.
 ## Defaults for the test run; plotscript.R overrides these before sourcing.
-if(!exists("modelNames")) modelNames <- c("sr0", "sr102","dsem102")
+if(!exists("modelNames")) modelNames <- c("sr0", "dsem0", "sr62", "dsem62", "sr102", "dsem102")
 if(!exists("nPeel")) nPeel <- 10
 if(!exists("resFile")) resFile <- "res.out"
 nStep <- 2
@@ -14,13 +15,12 @@ wscScale <- 1e6
 dsemSpecs <- c(
   dsem0 = "
     logN1 -> logN1, 1, NA, 1
-    wsc -> logN1, 0, slope
   ",
   dsem62 = "
-    logN1 -> logN1, 1, rho
+    logN1 -> logN1, 1, rho, 0.5   # provide starting value
   ",
   dsem102 = "
-    logN1 -> logN1, 1, rho
+    logN1 -> logN1, 1, rho, 0.5   # provide starting value
     wsc -> logN1, 1, slope
   "
 )
@@ -40,7 +40,14 @@ fitModel <- function(m){
   }else{
     cf$stockRecruitmentModelCode <- as.integer(sub("^sr", "", m))
   }
-  sam.fit(dat, cf, defpar(dat, cf), silent = TRUE)
+  if( m == "dsem0" ){
+    randomVars = c("logN", "logF", "x_tj", "missing", "mu_j")
+    dsem_variance = "conditional"
+  }else{
+    randomVars = NULL
+    dsem_variance = "marginal"
+  }
+  sam.fit(dat, cf, defpar(dat, cf), silent = TRUE, dsem_variance = dsem_variance, randomVars = randomVars )
 }
 
 ## Forecasting further ahead does not change the one-step predictive
@@ -59,10 +66,19 @@ predictRec <- function(f, seed){
 
 fits <- lapply(modelNames, fitModel)
 names(fits) <- modelNames
+lapply( fits, \(x) x$opt$par )
 
 recPred <- lapply(names(fits), function(m){
   cat("Running", nPeel, "peels for", m, "\n")
-  peels <- retro(fits[[m]], year = nPeel)
+  if( m == "dsem0" ){
+    randomVars = c("logN", "logF", "x_tj", "missing", "mu_j")
+    dsem_variance = "conditional"
+  }else{
+    randomVars = NULL
+    dsem_variance = "marginal"
+  }
+  peels <- retro(fits[[m]], year = nPeel, dsem_variance = dsem_variance, randomVars = randomVars)
+  #
   res <- as.data.frame(do.call(rbind, lapply(seq_len(nPeel), function(k) predictRec(peels[[k]], seedBase + k))))
   res <- res[res$year %in% fits[[m]]$data$years, ]
   res <- res[order(res$step, res$year), ]
