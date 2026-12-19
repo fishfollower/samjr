@@ -316,7 +316,9 @@ toJrDat <- function(data, conf, spinoutyear = 10){
 sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
                     rm.unidentified = FALSE, lower = NULL, upper = NULL,
                     newtonsteps = 3, run = TRUE, silent = FALSE,
-                    convplot = FALSE, logSRfun = NULL, logSRinit = NULL, ...){
+                    convplot = FALSE, logSRfun = NULL, logSRinit = NULL,
+                    randomVars = NULL, dsem_variance = c("conditional","marginal"), ...){
+  dsem_variance = match.arg(dsem_variance)
   dat <- toJrDat(data, conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
@@ -327,15 +329,18 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
         map[[nm]] <- factor(rep(NA, length(parameters[[nm]])))
     }
   }
-  f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
+  f <- makeJrLikelihood(dat, conf, logSRfun, dsem_variance)   # need to pass 'conf' and 'dsem_variance' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)
-  randomVars <- c("logN", "logF", "missing")
-  if(dat$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
-  if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
-  if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
-  if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
-  if( "x_tj" %in% names(parameters)) randomVars <- c(randomVars, c("x_tj", "mu_j")) # to match SAM, using RW for recruitment with no penalty on first value
+  if( is.null(randomVars) ){
+    randomVars <- c("logN", "logF", "missing")
+    if(dat$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
+    if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
+    if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
+    if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
+    # to match SAM using RW for recruitment with no penalty on first value, add mu_j to randomVars
+    if( "x_tj" %in% names(parameters)) randomVars <- c(randomVars, c("x_tj"))
+  }
   #browser()
   obj <- MakeADFun(f, parameters,
                    random = randomVars,
