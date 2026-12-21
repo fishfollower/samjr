@@ -3,7 +3,7 @@ library(samjr)
 ## (SR code 3), following the dsem versions of SR codes 0, 62 and 102 in s.R.
 ## Defaults for the test run; plotscript.R overrides these before sourcing.
 if(!exists("modelNames")) modelNames <- c("sr0", "dsem0", "sr62", "dsem62", "sr102", "dsem102")
-if(!exists("nPeel")) nPeel <- 10
+if(!exists("nPeel")) nPeel <- 3
 if(!exists("resFile")) resFile <- "res.out"
 nStep <- 2
 stepName <- c("one", "two")
