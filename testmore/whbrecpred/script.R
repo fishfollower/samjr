@@ -1,10 +1,9 @@
 library(samjr)
-
 ## Models: "sr<code>" fits that SR code, the names in dsemSpecs fit that dsem
 ## (SR code 3), following the dsem versions of SR codes 0, 62 and 102 in s.R.
 ## Defaults for the test run; plotscript.R overrides these before sourcing.
-if(!exists("modelNames")) modelNames <- c("sr0", "sr102","dsem102")
-if(!exists("nPeel")) nPeel <- 10
+if(!exists("modelNames")) modelNames <- c("sr0", "dsem0", "sr62", "dsem62", "sr102", "dsem102")
+if(!exists("nPeel")) nPeel <- 3
 if(!exists("resFile")) resFile <- "res.out"
 nStep <- 2
 stepName <- c("one", "two")
@@ -14,13 +13,12 @@ wscScale <- 1e6
 dsemSpecs <- c(
   dsem0 = "
     logN1 -> logN1, 1, NA, 1
-    wsc -> logN1, 0, slope
   ",
   dsem62 = "
-    logN1 -> logN1, 1, rho
+    logN1 -> logN1, 1, rho, 0.5   # provide starting value
   ",
   dsem102 = "
-    logN1 -> logN1, 1, rho
+    logN1 -> logN1, 1, rho, 0.5   # provide starting value
     wsc -> logN1, 1, slope
   "
 )
@@ -37,6 +35,8 @@ fitModel <- function(m){
   if(m %in% names(dsemSpecs)){
     cf$stockRecruitmentModelCode <- 3
     cf$dsem_specification <- dsemSpecs[[m]]
+    cf$dsemVariance <- if(m == "dsem0") "conditional" else "marginal"
+    cf$dsemRandomMean <- if(m == "dsem0") 1 else 0
   }else{
     cf$stockRecruitmentModelCode <- as.integer(sub("^sr", "", m))
   }
@@ -59,6 +59,7 @@ predictRec <- function(f, seed){
 
 fits <- lapply(modelNames, fitModel)
 names(fits) <- modelNames
+lapply( fits, \(x) x$opt$par )
 
 recPred <- lapply(names(fits), function(m){
   cat("Running", nPeel, "peels for", m, "\n")

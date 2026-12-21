@@ -317,6 +317,9 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
                     rm.unidentified = FALSE, lower = NULL, upper = NULL,
                     newtonsteps = 3, run = TRUE, silent = FALSE,
                     convplot = FALSE, logSRfun = NULL, logSRinit = NULL, ...){
+  moved <- intersect(c("dsem_variance", "randomVars"), names(list(...)))
+  if(length(moved) > 0)
+    stop(paste(moved, collapse = ", "), " moved to conf$dsemVariance and conf$dsemRandomMean")
   dat <- toJrDat(data, conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
@@ -335,7 +338,10 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
   if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
   if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
-  if( "x_tj" %in% names(parameters)) randomVars <- c(randomVars, c("x_tj", "mu_j")) # to match SAM, using RW for recruitment with no penalty on first value
+  if("x_tj" %in% names(parameters)){
+    randomVars <- c(randomVars, "x_tj")
+    if(isTRUE(conf$dsemRandomMean == 1)) randomVars <- c(randomVars, "mu_j")
+  }
   #browser()
   obj <- MakeADFun(f, parameters,
                    random = randomVars,
@@ -362,6 +368,11 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   hiVec  <- expandBounds(upper,  Inf)
   tracer  <- makeConvTracer(silent = silent, convplot = convplot)
   wrapped <- tracer$wrap(obj)
+  if(dat$srmode == 3 && getDsemVariance(conf) == "marginal"){
+    # rho beyond the stationary range gives a negative innovation variance; nlminb treats NaN as Inf anyway
+    fnRaw <- wrapped$fn
+    wrapped$fn <- function(p){ v <- fnRaw(p); if(is.na(v)) Inf else v }
+  }
   opt <- nlminb(obj$par, wrapped$fn, wrapped$gr,
                 lower = lowVec, upper = hiVec,
                 control = list(eval.max = 2000, iter.max = 2000,

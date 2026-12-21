@@ -1,6 +1,12 @@
-SR code 0   RMSE log(R) one-year-ahead 2017-2026: 0.763
-SR code 102 RMSE log(R) one-year-ahead 2017-2026: 0.436
-dsem102     RMSE log(R) one-year-ahead 2017-2026: 0.438
-SR code 0   RMSE log(R) two-year-ahead 2018-2026: 1.003
-SR code 102 RMSE log(R) two-year-ahead 2018-2026: 0.466
-dsem102     RMSE log(R) two-year-ahead 2018-2026: 0.481
+SR code 0   RMSE log(R) one-year-ahead 2024-2026: 0.430
+dsem0       RMSE log(R) one-year-ahead 2024-2026: 0.427
+SR code 62  RMSE log(R) one-year-ahead 2024-2026: 0.489
+dsem62      RMSE log(R) one-year-ahead 2024-2026: 0.484
+SR code 102 RMSE log(R) one-year-ahead 2024-2026: 0.256
+dsem102     RMSE log(R) one-year-ahead 2024-2026: 0.220
+SR code 0   RMSE log(R) two-year-ahead 2025-2026: 0.545
+dsem0       RMSE log(R) two-year-ahead 2025-2026: 0.561
+SR code 62  RMSE log(R) two-year-ahead 2025-2026: 0.642
+dsem62      RMSE log(R) two-year-ahead 2025-2026: 0.641
+SR code 102 RMSE log(R) two-year-ahead 2025-2026: 0.223
+dsem102     RMSE log(R) two-year-ahead 2025-2026: 0.171

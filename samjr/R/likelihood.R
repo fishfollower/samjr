@@ -236,6 +236,26 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
       IminusRho_kk = Matrix::Diagonal(prod(dim(x_tj))) - Rho_kk
       # Assemble variance
       Gamma_kk = AD(ram$G_kk)
+      if(getDsemVariance(conf) == "marginal"){
+        # Copied from dsem::dsemRTMB
+        n_k = nrow(ram$G_kk)
+        invIminusRho_kk = solve(IminusRho_kk)
+        squared_invIminusRho_kk = invIminusRho_kk
+        squared_invIminusRho_kk@x = squared_invIminusRho_kk@x^2
+        ones_k1 = matrix(1, nrow=n_k, ncol=1)
+        # Calculate diag( t(Gamma) * Gamma )
+        squared_Gamma_kk = Gamma_kk
+        squared_Gamma_kk@x = squared_Gamma_kk@x^2
+        sigma2_k1 = t(squared_Gamma_kk) %*% ones_k1;
+        # Rowsums
+        margvar_k1 = solve(squared_invIminusRho_kk, sigma2_k1)
+        # Rescale IminusRho_kk and Gamma
+        invmargsd_kk = invsigma_kk = AD(Diagonal(n_k))
+        invmargsd_kk@x = 1 / sqrt(margvar_k1[,1])
+        invsigma_kk@x = 1 / sqrt(sigma2_k1[,1])
+        IminusRho_kk = invmargsd_kk %*% IminusRho_kk;
+        Gamma_kk = invsigma_kk %*% Gamma_kk;
+      }
       V_kk = Matrix::t(Gamma_kk) %*% Gamma_kk
       invV_kk = Matrix::solve( V_kk )
       Q_kk = Matrix::t(IminusRho_kk) %*% invV_kk %*% IminusRho_kk

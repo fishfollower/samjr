@@ -47,6 +47,11 @@ setS <- function(x){
 ##' \item{\code{stockRecruitmentModelCode}}{0 = random walk, 1 = Ricker,
 ##' 2 = Beverton-Holt, 62 = AR(1), 102 = AR(1) with the \code{wsc} covariate
 ##' in the mean.}
+##' \item{\code{dsemVariance}}{factor with levels \code{conditional} and
+##' \code{marginal}: whether the dsem variance parameters are innovation or
+##' stationary variances.}
+##' \item{\code{dsemRandomMean}}{1 to integrate the dsem means \code{mu_j}
+##' out as random effects, 0 to estimate them as fixed effects.}
 ##' \item{\code{noScaledYears}, \code{keyScaledYears}, \code{keyParScaledYA}}{
 ##' optional catch-scaling configuration; see \code{\link{sam.fit}}.}
 ##' \item{\code{fbarRange}}{integer vector of length two giving the age range
@@ -139,6 +144,8 @@ defcon <- function(dat, level = 1){
 
   ret$stockRecruitmentModelCode <- 0
   ret$dsem_specification = ""
+  ret$dsemVariance <- factor("conditional", levels = c("conditional", "marginal"))
+  ret$dsemRandomMean <- 0
   ret$noScaledYears <- 0
   ret$keyScaledYears <- numeric(0)
   ret$keyParScaledYA <- array(0, c(0, 0))
@@ -163,6 +170,15 @@ defcon <- function(dat, level = 1){
   ret$keyXtraSd <- matrix(NA_integer_, nrow = 0, ncol = 4)
   ret$fixVarToWeight <- rep(0L, nFleets)
   ret
+}
+
+##' Internal: dsem variance parameterisation of a configuration, "conditional"
+##' for configurations made before \code{dsemVariance} existed.
+##' @keywords internal
+##' @noRd
+getDsemVariance <- function(conf){
+  v <- if(is.null(conf$dsemVariance)) "conditional" else as.character(conf$dsemVariance)
+  match.arg(v, c("conditional", "marginal"))
 }
 
 ##' Internal: description written above each key by \code{saveConf}.
@@ -228,6 +244,12 @@ confComments <- function(){
       "Stock recruitment code (0 for plain random walk, 1 for Ricker, 2 for Beverton-Holt,",
       "62 for AR(1) on log-recruitment, and 102 for AR(1) with the wsc covariate in the mean).",
       "Other stock-recruitment functions can be supplied via the logSRfun argument of sam.fit."),
+    dsemVariance = c(
+      "Variance parameterisation of the dsem (stockRecruitmentModelCode 3): \"conditional\" means the",
+      "dsem variance parameters are innovation variances, \"marginal\" means stationary variances."),
+    dsemRandomMean = c(
+      "1 to integrate the dsem means (mu_j) out as random effects, 0 to estimate them as fixed effects.",
+      "With 1 a random walk gets no penalty on its first value, as stockRecruitmentModelCode 0."),
     noScaledYears = "Number of years where catch scaling is applied.",
     keyScaledYears = "A vector of the years where catch scaling is applied.",
     keyParScaledYA = c(

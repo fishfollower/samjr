@@ -141,7 +141,14 @@ defpar <- function(data, conf, spinoutyear = 10){
       covs = colnames(dsem_timeseries),
       quiet = TRUE
     )
-    par$beta_z = rep(1, max(model$parameter))
+    #par$beta_z = rep(1, max(model$parameter) )
+    which_nonzero = which(model[,5]>0)
+    beta_type = tapply( model[which_nonzero,8], INDEX=model[which_nonzero,5], max)
+    par$beta_z = ifelse(beta_type==1, 0.01, 1)
+    which_nonzero = which(model[,5]>0)
+    start_z = tapply( as.numeric(model[which_nonzero,4]), INDEX=model[which_nonzero,5], mean )
+    par$beta_z = ifelse( is.na(start_z), par$beta_z, start_z)
+    # Other values
     par$x_tj = ifelse( is.na(dsem_timeseries), rnorm(prod(dim(dsem_timeseries))), dsem_timeseries )
     par$mu_j = rep(0, ncol(dsem_timeseries))
     #
