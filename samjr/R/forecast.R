@@ -116,7 +116,13 @@ dsemSimLogR <- function(fit, pl, yIdx, ns, logR0, future){
   tt <- seq_len(nrow(X))
   ram <- dsem_make_matrices(pl$beta_z, read_model(fit$conf$dsem_specification, tt, vars, vars, quiet = TRUE), tt, vars)
   IP <- diag(length(X)) - as.matrix(ram$P_kk)
-  Q <- t(IP) %*% solve(crossprod(as.matrix(ram$G_kk)), IP)
+  G <- as.matrix(ram$G_kk)
+  if(getDsemVariance(fit$conf) == "marginal"){
+    sigma2 <- colSums(G^2)
+    IP <- IP / sqrt(solve(solve(IP)^2, sigma2))
+    G <- G / sqrt(sigma2)
+  }
+  Q <- t(IP) %*% solve(crossprod(G), IP)
 
   u <- is.na(c(X))
   iR <- which(col(X) == match("logN1", vars))

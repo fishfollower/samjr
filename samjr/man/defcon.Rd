@@ -42,6 +42,11 @@ correlation parameters.}
 \item{\code{stockRecruitmentModelCode}}{0 = random walk, 1 = Ricker,
 2 = Beverton-Holt, 62 = AR(1), 102 = AR(1) with the \code{wsc} covariate
 in the mean.}
+\item{\code{dsemVariance}}{factor with levels \code{conditional} and
+\code{marginal}: whether the dsem variance parameters are innovation or
+stationary variances.}
+\item{\code{dsemRandomMean}}{1 to integrate the dsem means \code{mu_j}
+out as random effects, 0 to estimate them as fixed effects.}
 \item{\code{noScaledYears}, \code{keyScaledYears}, \code{keyParScaledYA}}{
 optional catch-scaling configuration; see \code{\link{sam.fit}}.}
 \item{\code{fbarRange}}{integer vector of length two giving the age range

@@ -316,9 +316,10 @@ toJrDat <- function(data, conf, spinoutyear = 10){
 sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
                     rm.unidentified = FALSE, lower = NULL, upper = NULL,
                     newtonsteps = 3, run = TRUE, silent = FALSE,
-                    convplot = FALSE, logSRfun = NULL, logSRinit = NULL,
-                    randomVars = NULL, dsem_variance = c("conditional","marginal"), ...){
-  dsem_variance = match.arg(dsem_variance)
+                    convplot = FALSE, logSRfun = NULL, logSRinit = NULL, ...){
+  moved <- intersect(c("dsem_variance", "randomVars"), names(list(...)))
+  if(length(moved) > 0)
+    stop(paste(moved, collapse = ", "), " moved to conf$dsemVariance and conf$dsemRandomMean")
   dat <- toJrDat(data, conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
@@ -329,17 +330,17 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
         map[[nm]] <- factor(rep(NA, length(parameters[[nm]])))
     }
   }
-  f <- makeJrLikelihood(dat, conf, logSRfun, dsem_variance)   # need to pass 'conf' and 'dsem_variance' for DSEM
+  f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)
-  if( is.null(randomVars) ){
-    randomVars <- c("logN", "logF", "missing")
-    if(dat$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
-    if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
-    if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
-    if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
-    # to match SAM using RW for recruitment with no penalty on first value, add mu_j to randomVars
-    if( "x_tj" %in% names(parameters)) randomVars <- c(randomVars, c("x_tj"))
+  randomVars <- c("logN", "logF", "missing")
+  if(dat$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
+  if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
+  if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
+  if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
+  if("x_tj" %in% names(parameters)){
+    randomVars <- c(randomVars, "x_tj")
+    if(isTRUE(conf$dsemRandomMean == 1)) randomVars <- c(randomVars, "mu_j")
   }
   #browser()
   obj <- MakeADFun(f, parameters,

@@ -87,8 +87,7 @@ ssbFun <- function(N, FF, M, SW, MO, PF, PM){
 ##'   logSRpar)} inside the AD tape.
 ##' @keywords internal
 ##' @noRd
-makeJrLikelihood <- function(dat, conf, logSRfun = NULL, dsem_variance = c("conditional","marginal")){
-  dsem_variance = match.arg(dsem_variance)
+makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
   naObs <- is.na(dat$logobs)
   # placeholder so OBS() sees a complete data vector; the values come from 'missing'
   dat$logobs[naObs] <- 0
@@ -237,7 +236,7 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL, dsem_variance = c("cond
       IminusRho_kk = Matrix::Diagonal(prod(dim(x_tj))) - Rho_kk
       # Assemble variance
       Gamma_kk = AD(ram$G_kk)
-      if( dsem_variance == "marginal" ){
+      if(getDsemVariance(conf) == "marginal"){
         # Copied from dsem::dsemRTMB
         n_k = nrow(ram$G_kk)
         invIminusRho_kk = solve(IminusRho_kk)

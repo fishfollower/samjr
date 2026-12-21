@@ -1,6 +1,4 @@
-#setwd( R'(C:\Users\jtuth\Documents\GitHub\fishfollower\samjr2\samjr\testmore\whbrecpred)' )
 library(samjr)
-
 ## Models: "sr<code>" fits that SR code, the names in dsemSpecs fit that dsem
 ## (SR code 3), following the dsem versions of SR codes 0, 62 and 102 in s.R.
 ## Defaults for the test run; plotscript.R overrides these before sourcing.
@@ -37,17 +35,12 @@ fitModel <- function(m){
   if(m %in% names(dsemSpecs)){
     cf$stockRecruitmentModelCode <- 3
     cf$dsem_specification <- dsemSpecs[[m]]
+    cf$dsemVariance <- if(m == "dsem0") "conditional" else "marginal"
+    cf$dsemRandomMean <- if(m == "dsem0") 1 else 0
   }else{
     cf$stockRecruitmentModelCode <- as.integer(sub("^sr", "", m))
   }
-  if( m == "dsem0" ){
-    randomVars = c("logN", "logF", "x_tj", "missing", "mu_j")
-    dsem_variance = "conditional"
-  }else{
-    randomVars = NULL
-    dsem_variance = "marginal"
-  }
-  sam.fit(dat, cf, defpar(dat, cf), silent = TRUE, dsem_variance = dsem_variance, randomVars = randomVars )
+  sam.fit(dat, cf, defpar(dat, cf), silent = TRUE)
 }
 
 ## Forecasting further ahead does not change the one-step predictive
@@ -70,15 +63,7 @@ lapply( fits, \(x) x$opt$par )
 
 recPred <- lapply(names(fits), function(m){
   cat("Running", nPeel, "peels for", m, "\n")
-  if( m == "dsem0" ){
-    randomVars = c("logN", "logF", "x_tj", "missing", "mu_j")
-    dsem_variance = "conditional"
-  }else{
-    randomVars = NULL
-    dsem_variance = "marginal"
-  }
-  peels <- retro(fits[[m]], year = nPeel, dsem_variance = dsem_variance, randomVars = randomVars)
-  #
+  peels <- retro(fits[[m]], year = nPeel)
   res <- as.data.frame(do.call(rbind, lapply(seq_len(nPeel), function(k) predictRec(peels[[k]], seedBase + k))))
   res <- res[res$year %in% fits[[m]]$data$years, ]
   res <- res[order(res$step, res$year), ]
