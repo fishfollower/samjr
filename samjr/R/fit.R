@@ -368,6 +368,11 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   hiVec  <- expandBounds(upper,  Inf)
   tracer  <- makeConvTracer(silent = silent, convplot = convplot)
   wrapped <- tracer$wrap(obj)
+  if(dat$srmode == 3 && getDsemVariance(conf) == "marginal"){
+    # rho beyond the stationary range gives a negative innovation variance; nlminb treats NaN as Inf anyway
+    fnRaw <- wrapped$fn
+    wrapped$fn <- function(p){ v <- fnRaw(p); if(is.na(v)) Inf else v }
+  }
   opt <- nlminb(obj$par, wrapped$fn, wrapped$gr,
                 lower = lowVec, upper = hiVec,
                 control = list(eval.max = 2000, iter.max = 2000,
