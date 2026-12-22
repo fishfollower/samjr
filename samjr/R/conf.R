@@ -434,7 +434,7 @@ saveConf <- function(x, file = "", overwrite = FALSE){
 loadConf <- function(dat, file, patch = TRUE){
   dconf <- defcon(dat)
   lin <- c(readLines(file), "$end")
-  lin <- lin[-grep("^#", lin)]
+  lin <- lin[!grepl("^#", lin)]
   keyIdx <- grep("^\\$", lin)
   getIdx <- function(nam){
     idx1 <- grep(paste0("^\\$", nam, "( |$)"), lin) + 1
@@ -445,12 +445,12 @@ loadConf <- function(dat, file, patch = TRUE){
     idx <- getIdx(nam)
     if(is.null(idx)) return(template)
     if(is.character(template)){
-      vals <- scan(textConnection(lin[idx]), what = "character", quiet = TRUE)
+      vals <- scan(text = lin[idx], what = "character", quiet = TRUE)
       if(length(vals) == 0) vals = ""   # Necessary so that loadConf(saveConf(conf)) = conf
       return(vals)
     }
     if(is.factor(template)){
-      vals <- scan(textConnection(lin[idx]), what = "character", quiet = TRUE)
+      vals <- scan(text = lin[idx], what = "character", quiet = TRUE)
       return(factor(vals, levels = levels(template)))
     }
     if(is.matrix(template)){
@@ -458,7 +458,7 @@ loadConf <- function(dat, file, patch = TRUE){
       if(inherits(x, "try-error")) return(matrix(NA_real_, nrow = 0, ncol = 0))
       return(as.matrix(x))
     }
-    scan(textConnection(lin[idx]), quiet = TRUE)
+    scan(text = lin[idx], quiet = TRUE)
   }
   hasKey <- vapply(names(dconf),
                    function(n) length(grep(paste0("^\\$", n, "( |$)"), lin)) == 1,
