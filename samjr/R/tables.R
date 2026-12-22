@@ -32,6 +32,7 @@ tableit.samforecast <- function(fit, what, x = fit$data$years, trans = function(
   tab <- attr(fit, "tab")
   cn  <- switch(what,
                 "logssb"   = c("ssb:Estimate",   "ssb:low",   "ssb:high"),
+                "logtsb"   = c("tsb:Estimate",   "tsb:low",   "tsb:high"),
                 "logfbar"  = c("fbar:Estimate",  "fbar:low",  "fbar:high"),
                 "logCatch" = c("catch:Estimate", "catch:low", "catch:high"),
                 "logR"     = c("rec:Estimate",   "rec:low",   "rec:high"),

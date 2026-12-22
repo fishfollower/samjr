@@ -68,9 +68,9 @@
 ##' simulation outputs. Two key attributes:
 ##' \describe{
 ##'   \item{\code{tab}}{matrix with Estimate / low / high triples per year
-##'     for fbar, rec, ssb and catch (and Land/Discard if \code{splitLD}).}
-##'   \item{\code{shorttab}}{the Estimate-only block of \code{tab},
-##'     transposed; same format as SAM's.}
+##'     for fbar, rec, ssb, catch and tsb (and Land/Discard if \code{splitLD}).}
+##'   \item{\code{shorttab}}{the Estimate-only block of \code{tab} without
+##'     tsb, transposed; same format as SAM's.}
 ##' }
 ##' @export
 forecast <- function(fit, ...) UseMethod("forecast")
@@ -180,21 +180,16 @@ extendForBoundary <- function(fit, ns){
   if(active$NM) newPar$logNM   <- pad(oldPl$logNM,   ns)
 
   newF <- makeJrLikelihood(newDat, fit$conf, fit$logSRfun)
-  randomVars <- c("logN", "logF", "missing")
-  if(active$SW) randomVars <- c(randomVars, "logSW")
-  if(active$CW) randomVars <- c(randomVars, "logCW")
-  if(active$MO) randomVars <- c(randomVars, "logitMO")
-  if(active$NM) randomVars <- c(randomVars, "logNM")
-  newObj <- MakeADFun(newF, newPar, random = randomVars, silent = TRUE)
-  newObj$fn(fit$opt$par)
-  lp <- newObj$env$last.par
-  out <- newPar
-  for(nm in names(out)){
-    if(length(out[[nm]]) == 0) next
-    v <- if(nm %in% names(fit$opt$par)) fit$opt$par[names(fit$opt$par) == nm]
-         else                            lp[names(lp) == nm]
-    if(length(v) == length(out[[nm]])) out[[nm]][] <- v
+  newMap <- fit$map
+  for(nm in intersect(names(newMap), c("logSW", "logCW", "logitMO", "logNM"))){
+    if(nrow(newPar[[nm]]) == nrow(oldPl[[nm]])) next
+    m <- matrix(as.integer(newMap[[nm]]), nrow(oldPl[[nm]]))
+    newMap[[nm]] <- factor(rbind(m, max(0, m, na.rm = TRUE) + matrix(seq_len(ns * ncol(m)), ns)))
   }
+  newObj <- MakeADFun(newF, newPar, random = jrRandomVars(newDat, fit$conf, newPar),
+                      map = newMap, silent = TRUE)
+  newObj$fn(fit$opt$par)
+  out <- newObj$env$parList(fit$opt$par, newObj$env$last.par)
   list(par = out, obj = newObj)
 }
 
@@ -521,10 +516,11 @@ forecast.sam <- function(fit,
     landsim  <- yieldSim(Fmat, landwMat, nmMat, Nmat)
     Zssb     <- pmMat * nmMat + Fmat * pfMat
     ssbsim   <- rowSums(Nmat * exp(-Zssb) * moMat * swMat)
+    tsbsim   <- rowSums(Nmat * swMat)
     recsim   <- Nmat[, 1]
 
     simlist[[i]] <- list(year = y, fbar = fbarsim, rec = recsim,
-                         ssb = ssbsim, catch = catchsim, land = landsim,
+                         ssb = ssbsim, tsb = tsbsim, catch = catchsim, land = landsim,
                          sim = cbind(Nmat, Fmat))
   }
 
@@ -536,6 +532,7 @@ forecast.sam <- function(fit,
   fbar  <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$fbar))), 3)
   rec   <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$rec))))
   ssb   <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$ssb))))
+  tsb   <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$tsb))))
   catch <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$catch))))
   land  <- round(do.call(rbind, lapply(simlist, function(xx) collect(xx$land))))
   tab <- cbind(fbar, rec, ssb, catch)
@@ -544,9 +541,11 @@ forecast.sam <- function(fit,
     tab <- cbind(tab, land, catch - land)
     basenames <- c(basenames, "Land:", "Discard:")
   }
+  tab <- cbind(tab, tsb)
+  basenames <- c(basenames, "tsb:")
   colnames(tab) <- paste0(rep(basenames, each = 3), c("Estimate", "low", "high"))
   rownames(tab) <- vapply(simlist, function(xx) as.character(xx$year), character(1))
-  shorttab <- t(tab[, grepl("Estimate$", colnames(tab)), drop = FALSE])
+  shorttab <- t(tab[, grepl("Estimate$", colnames(tab)) & !grepl("^tsb:", colnames(tab)), drop = FALSE])
   rownames(shorttab) <- sub(":Estimate$", "",
                             paste0(if(!is.null(label)) paste0(label, ":") else "",
                                    rownames(shorttab)))

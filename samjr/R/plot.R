@@ -1133,21 +1133,23 @@ predstdplot = function(fit, fleet ,age = NULL,type = "log",ylim = NULL,
   }
   ageIndex = age[1] - fit$conf$minAge+1
 
-  range = range(fit$rep$predObs[fit$data$aux[,2]== fleet & fit$data$aux[,3] %in% age ])
+  range = range(fit$rep$logPred[fit$data$aux[,2]== fleet & fit$data$aux[,3] %in% age ],finite = TRUE)
   beta = exp(fit$pl$predVarObs[fit$conf$predVarObsLink[fleet,ageIndex]+1])+1
   alpha = exp(fit$pl$logSdLogObs[fit$conf$keyVarObs[fleet,ageIndex] + 1]  )
   pred = exp(seq(range[1],range[2],length.out = 30))
 
   #Plot confidence bounds
   N = 20000
-  ss = rmvnorm(N,mu = fit$opt$par,Sigma = fit$sdrep$cov.fixed)
-  alphaSim = exp(ss[,which(names(fit$opt$par)=="logSdLogObs"), drop = FALSE])[,fit$conf$keyVarObs[fleet,ageIndex] + 1]
-  betaSim = exp(ss[,which(names(fit$opt$par)=="predVarObs"), drop = FALSE])[,fit$conf$predVarObsLink[fleet,ageIndex]+1] + 1
-  sigmaSim = matrix(NA,N,length(pred))
+  ss = samRmvnorm(N,mu = fit$opt$par,Sigma = fit$sdrep$cov.fixed)
+  parSim = function(nm,i){
+    if(!is.null(fit$map[[nm]])) k = as.integer(fit$map[[nm]])[i] else k = i
+    if(is.na(k)) return(rep(fit$pl[[nm]][i],N)) # fixed in the fit
+    ss[,which(names(fit$opt$par)==nm)[k]]
+  }
+  alphaSim = exp(parSim("logSdLogObs",fit$conf$keyVarObs[fleet,ageIndex]+1))
+  betaSim = exp(parSim("predVarObs",fit$conf$predVarObsLink[fleet,ageIndex]+1)) + 1
   if(type == "log"){
-    for(i in 1:N){
-      sigmaSim[i,] = sqrt(log(alphaSim[i]*pred^(betaSim[i]-2) + 1))
-    }
+    sigmaSim = sqrt(log(alphaSim*exp(outer(betaSim-2,log(pred))) + 1))
     qi = apply(sigmaSim,2,function(f) quantile(f,c(0.025,0.975)))
     sigma = sqrt(log(alpha*pred^(beta-2) + 1))
     if(is.null(ylim)){
@@ -1158,9 +1160,7 @@ predstdplot = function(fit, fleet ,age = NULL,type = "log",ylim = NULL,
     lines(log(pred),qi[1,],lty = 2,...)
     lines(log(pred),qi[2,],lty = 2,...)
   }else if(type == "natural"){
-    for(i in 1:N){
-      sigmaSim[i,] = sqrt(alphaSim[i]*pred^betaSim[i])
-    }
+    sigmaSim = sqrt(alphaSim*exp(outer(betaSim,log(pred))))
     qi = apply(sigmaSim,2,function(f) quantile(f,c(0.025,0.975)))
     sigma = sqrt(alpha*pred^beta)
     if(is.null(ylim)){
@@ -1174,7 +1174,7 @@ predstdplot = function(fit, fleet ,age = NULL,type = "log",ylim = NULL,
     stop("type needs to be log or natural")
   }
 
-  predObs  = fit$rep$predObs[fit$data$aux[,2]==fleet &fit$data$aux[,3] %in% age]
+  predObs  = fit$rep$logPred[fit$data$aux[,2]==fleet &fit$data$aux[,3] %in% age]
   if(type == "log"){
     sigmaPred = sqrt(log(alpha*exp(predObs)^(beta-2) + 1))
     points(predObs, sigmaPred,pch = 3)

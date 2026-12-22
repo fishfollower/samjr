@@ -88,6 +88,11 @@ process noise and deterministic ones, and checks the ages of the `procres`
 residuals. The log(F) line of `procres` in `res.EXP` is not SAM's, as SAM
 labels those ages 1-7 instead of 3-10.
 
+`forecastmap` checks that a forecast uses the `map` of the fit: with
+stock weights as a process and one parameter fixed at its estimate, a
+13 year forecast must equal the one from the ordinary fit. Data from
+`nscodbiopro`. `res.EXP` has the ordinary fit in both columns.
+
 `ssbnoF` compares fits with SAM's when ages 1 and 2 have no F and half
 of F is before spawning (`propF` 0.5), so SSB in the likelihood must use
 F = 0 at those ages: Beverton-Holt, Ricker and an SSB index, plus a

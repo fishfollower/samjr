@@ -98,9 +98,9 @@ an object of class \code{samforecast} - a list of per-year
 simulation outputs. Two key attributes:
 \describe{
   \item{\code{tab}}{matrix with Estimate / low / high triples per year
-    for fbar, rec, ssb and catch (and Land/Discard if \code{splitLD}).}
-  \item{\code{shorttab}}{the Estimate-only block of \code{tab},
-    transposed; same format as SAM's.}
+    for fbar, rec, ssb, catch and tsb (and Land/Discard if \code{splitLD}).}
+  \item{\code{shorttab}}{the Estimate-only block of \code{tab} without
+    tsb, transposed; same format as SAM's.}
 }
 }
 \description{
