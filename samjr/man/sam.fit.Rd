@@ -125,6 +125,17 @@ fitC <- sam.fit(nscodData, confR, parR,
                 logSRfun  = function(S, pv) pv[1] + log(S) - exp(pv[2]) * S,
                 logSRinit = parR$rickerpar)
 c(ricker = fitR$opt$objective, custom = fitC$opt$objective)
+
+## a smooth hockey stick (bent hyperbola): slope exp(pv[1]) at low SSB and
+## breakpoint exp(pv[2]); g sets how smooth the bend is
+hockey <- function(S, pv, g = 0.01){
+  B <- exp(pv[2])
+  pv[1] + log((S + B * sqrt(1 + g) - sqrt((S - B)^2 + g * B^2)) / 2)
+}
+fitH <- sam.fit(nscodData, nscodConf, par, logSRfun = hockey,
+                logSRinit = c(1, log(median(ssbtable(fit)[, "Estimate"]))))
+exp(recPars(fitH))   # slope and breakpoint
+referencepoints(fitH, "MSY")$tables$F
 }
 }
 \seealso{
