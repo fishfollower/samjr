@@ -275,7 +275,14 @@ forecast.sam <- function(fit,
   }
 
   baseN <- exp(pl$logN[yIdx, ])
-  baseF <- exp(pl$logF[yIdx, ])[keyF]
+  nFstate <- ncol(pl$logF)
+  hasF <- keyF > 0
+  # simulation-by-state F to simulation-by-age F, with F = 0 at ages without an F state
+  expandF <- function(F_state){
+    out <- matrix(0, nrow(F_state), nages)
+    out[, hasF] <- F_state[, keyF[hasF]]
+    out
+  }
 
   doAve <- function(x){
     if(is.null(rownames(x))) return(rep(NA_real_, ncol(x)))
@@ -356,10 +363,8 @@ forecast.sam <- function(fit,
   recpool <- recAll[as.integer(data$years) %in% rec.years]
   if(length(recpool) == 0) stop("No recruitment available for the requested rec.years")
 
-  nFstate <- length(baseF[!duplicated(keyF)])
   if(processNoiseF && !deterministic){
     sdF_state <- exp(pl$logsdF)[dat$keyVarFperState]
-    nFstate <- length(sdF_state)
     rhoF <- 2 * stats::plogis(if(length(pl$itrans_rho) == 0) 0 else pl$itrans_rho[1]) - 1
     if(dat$fcormode == 0){
       corMatF <- diag(nFstate)
@@ -377,7 +382,6 @@ forecast.sam <- function(fit,
   sampleStart <- !deterministic && Nsim > 1 &&
                  !inherits(fit$sdrep, "try-error") &&
                  !is.null(fit$sdrep$jointPrecision)
-  Fmat_state <- NULL
   if(sampleStart){
     Q  <- fit$sdrep$jointPrecision
     nm <- rownames(Q)
@@ -395,11 +399,11 @@ forecast.sam <- function(fit,
     draws <- samRmvnorm(Nsim, mu, Sigma)
     Nmat       <- exp(draws[, seq_len(nages), drop = FALSE])
     Fmat_state <- exp(draws[, nages + seq_len(nFstate), drop = FALSE])
-    Fmat       <- Fmat_state[, keyF, drop = FALSE]
   }else{
     Nmat <- matrix(rep(baseN, each = Nsim), nrow = Nsim, ncol = nages)
-    Fmat <- matrix(rep(baseF, each = Nsim), nrow = Nsim, ncol = nages)
+    Fmat_state <- matrix(rep(exp(pl$logF[yIdx, ]), each = Nsim), nrow = Nsim, ncol = nFstate)
   }
+  Fmat <- expandF(Fmat_state)
   dsemLogR <- if(useRproc && dat$srmode == 3 && ns > 1)
     dsemSimLogR(fit, pl, yIdx, ns, log(Nmat[, 1]), dsemFuture) else NULL
 
@@ -482,14 +486,9 @@ forecast.sam <- function(fit,
         procVar <- as.matrix(Matrix::bdiag(nvar, fvar))
         eps <- samRmvnorm(Nsim, rep(0, nages + nFstate), procVar)
         Nmat       <- exp(log(Nmat) + eps[, seq_len(nages), drop = FALSE])
-        if(!is.null(Fmat_state)){
-          Fmat_state <- exp(log(Fmat_state) +
-                            eps[, nages + seq_len(nFstate), drop = FALSE])
-          Fmat <- Fmat_state[, keyF, drop = FALSE]
-        }else if(processNoiseF && !is.null(cholF)){
-          Fmat <- exp(log(Fmat) +
-                      eps[, nages + dat$keyVarFperState[keyF], drop = FALSE])
-        }
+        Fmat_state <- exp(log(Fmat_state) +
+                          eps[, nages + seq_len(nFstate), drop = FALSE])
+        Fmat <- expandF(Fmat_state)
       }
     }
 
@@ -517,10 +516,7 @@ forecast.sam <- function(fit,
     scen <- c(fscale = fscale[i], fval = fval[i],
               catchval = catchval[i], landval = landval[i])
     Fmat <- applyScenario(Fmat, scen, cwMat, landwMat, nmMat, Nmat)
-    if(!is.null(Fmat_state)){
-      firstIdxByState <- match(seq_len(nFstate), keyF)
-      Fmat_state <- Fmat[, firstIdxByState, drop = FALSE]
-    }
+    Fmat_state <- Fmat[, match(seq_len(nFstate), keyF), drop = FALSE]
 
     Z <- Fmat + nmMat
     prevZ <- Z

@@ -179,7 +179,7 @@ procres <- function(fit, seed = 123456, ...){
   iF    <- fit$conf$keyLogFsta[catchFleet, ]
   keep  <- iF >= 0
   sub   <- resF[iF[keep] + 1L, , drop = FALSE]
-  fAges <- ages[seq_len(sum(keep))]
+  fAges <- ages[keep]
   resFdf <- data.frame(
     year     = yearsFrom[as.vector(col(sub))],
     fleet    = 2L,

@@ -82,6 +82,12 @@ random draws). `res.EXP` is SAM's own output (stockassessment 0.12.1):
 the same script run with `library(stockassessment)`. M is set equal in
 2011-2015, because the two packages time M differently (see above).
 
+`forecastnoF` does the same for a stock where ages 1 and 2 have no F
+(`keyLogFsta` -1, data from `codIN3Ben`), including forecasts without F
+process noise and deterministic ones, and checks the ages of the `procres`
+residuals. The log(F) line of `procres` in `res.EXP` is not SAM's, as SAM
+labels those ages 1-7 instead of 3-10.
+
 `hcrcheck` checks the `hcr()` projection with recruitment noise switched
 off: at constant F it settles at the per-recruit SPR and YPR (nscod
 random-walk fit) and at the Ricker and Beverton-Holt equilibria (NEA
