@@ -105,6 +105,13 @@ random-walk fit) and at the Ricker and Beverton-Holt equilibria (NEA
 saithe, data from `customsr`), and each year's Fbar equals
 `hcrFun(SSB)` under the rule.
 
+### Tables and plots
+
+`plottables` checks that `qtable` is right when one catchability is fixed
+by `map`, and that `residplot` gives the same when the residuals are
+sorted differently. Data from `nscod`. `res.EXP` has the ordinary
+results in both columns.
+
 ### Custom recruitment
 
 `customsr` checks that a user-supplied `logSRfun` / `logSRinit`

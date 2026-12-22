@@ -63,11 +63,12 @@ plot.sam_referencepoints <- function(x,
 
 ##' Add a stock-recruit curve to the current plot
 ##'
-##' Overlays the fitted Ricker / Beverton-Holt curve on a SSB-vs-R scatter
+##' Overlays the fitted Ricker, Beverton-Holt or custom curve on a SSB-vs-R scatter
 ##' (e.g. one drawn by \code{samjr::srplot}). Uses the delta-method to
 ##' attach 95\% pointwise CIs.
 ##'
-##' @param fit a samjr \code{sam} fit with SR code 1 or 2.
+##' @param fit a samjr \code{sam} fit with SR code 1, 2 or 42 (a custom
+##'   \code{logSRfun} that depends on SSB only).
 ##' @param ssbRange optional numeric length-2 vector for the x-axis range;
 ##'   default is taken from the current plotting region.
 ##' @param n number of grid points.
@@ -96,16 +97,21 @@ addRecruitmentCurve.sam <- function(fit, ssbRange = NULL, n = 200,
                                     ciCol = grDevices::rgb(0, 0, 0, 0.2),
                                     ...){
   srCode <- fit$conf$stockRecruitmentModelCode
-  if(!srCode %in% c(1L, 2L))
+  if(!srCode %in% c(1L, 2L, 42L))
     stop("addRecruitmentCurve: SR code ", srCode,
-         " has no curve to draw (only Ricker / Beverton-Holt supported)")
+         " has no curve to draw (only Ricker, Beverton-Holt and custom supported)")
+  if(srCode == 42L){
+    problem <- .customSRproblem(fit)
+    if(!is.null(problem)) stop("addRecruitmentCurve: ", problem)
+  }
+  curve <- function(p, S) if(srCode == 42L) .customLogR(fit)(S, p) else predictLogR(srCode, p, log(S))
   rp <- recPars(fit)
-  nm <- if(srCode == 1L) "rickerpar" else "bhpar"
+  nm <- switch(as.character(srCode), "1" = "rickerpar", "2" = "bhpar", "42" = "logSRpar")
   if(is.null(ssbRange)){
     usr <- par("usr"); ssbRange <- c(usr[1], usr[2])
   }
   ssb <- seq(max(ssbRange[1], 1e-6), ssbRange[2], length = n)
-  logR <- predictLogR(srCode, rp, log(ssb))
+  logR <- curve(rp, ssb)
   cv <- fit$sdrep$cov.fixed
   if(!is.null(cv) && all(nm %in% names(diag(cv)))){
     keep <- names(diag(cv)) %in% nm
@@ -114,10 +120,13 @@ addRecruitmentCurve.sam <- function(fit, ssbRange = NULL, n = 200,
     J <- matrix(0, n, length(rp))
     for(k in seq_along(rp)){
       dp <- rep(0, length(rp)); dp[k] <- h
-      fhi <- predictLogR(srCode, rp + dp, log(ssb))
-      flo <- predictLogR(srCode, rp - dp, log(ssb))
+      fhi <- curve(rp + dp, ssb)
+      flo <- curve(rp - dp, ssb)
       J[, k] <- (fhi - flo) / (2 * h)
     }
+    m <- as.integer(fit$map[[nm]])
+    if(length(m) > 0) # one column per estimated parameter
+      J <- sapply(seq_len(max(m, na.rm = TRUE)), function(k) rowSums(J[, which(m == k), drop = FALSE]))
     se <- sqrt(pmax(diag(J %*% Sigma %*% t(J)), 0))
     lo <- exp(logR - 1.96 * se); hi <- exp(logR + 1.96 * se)
     polygon(c(ssb, rev(ssb)), c(lo, rev(hi)), col = ciCol, border = NA)

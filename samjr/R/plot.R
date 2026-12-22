@@ -127,7 +127,8 @@ tsbplot.samset <- function(fit, ...) plotit(fit, "logtsb", ylab = "TSB", trans =
 ##' @param add if \code{TRUE}, overlay on an existing plot.
 ##' @param addCurve if \code{TRUE} (default), overlay the fitted
 ##' stock-recruitment curve when \code{conf$stockRecruitmentModelCode}
-##' is 1 (Ricker) or 2 (Beverton-Holt).
+##' is 1 (Ricker), 2 (Beverton-Holt) or 42 (custom \code{logSRfun} that
+##' depends on SSB only).
 ##' @param curveCol colour of the fitted SR curve.
 ##' @param ... further arguments passed to \code{plot}/\code{lines}.
 ##' @return invisibly a list with the plotted \code{S} (SSB) and
@@ -147,8 +148,8 @@ srplot.sam <- function(fit, textcol = "red", years = TRUE,
   lag <- fit$conf$minAge
   idxR <- (lag + 1):n
   idxS <- 1:(n - lag)
-  R <- X[idxR, 1]
-  S <- X[idxS, 4]
+  R <- rectable(fit)[idxR, 1]
+  S <- ssbtable(fit)[idxS, 1]
   Snam <- colnames(X)[4]
   Rnam <- colnames(X)[1]
   yLab <- rownames(X)[idxR]
@@ -159,15 +160,10 @@ srplot.sam <- function(fit, textcol = "red", years = TRUE,
          xlim = xr, ylim = yr, las = 1, ...)
   }
   srm <- fit$conf$stockRecruitmentModelCode
-  if(addCurve && srm %in% c(1L, 2L)){
+  if(addCurve && (srm %in% c(1L, 2L) || (srm == 42L && is.null(.customSRproblem(fit))))){
     sgrid <- seq(max(xr[1], 1e-8), xr[2], length.out = 200)
-    if(srm == 1L){
-      a <- fit$pl$rickerpar[1]; b <- fit$pl$rickerpar[2]
-      logRcurve <- a + log(sgrid) - exp(b) * sgrid
-    }else{
-      a <- fit$pl$bhpar[1];     b <- fit$pl$bhpar[2]
-      logRcurve <- a + log(sgrid) - log(1 + exp(b) * sgrid)
-    }
+    logRcurve <- if(srm == 42L) .customLogR(fit)(sgrid, recPars(fit))
+                 else predictLogR(srm, recPars(fit), log(sgrid))
     lines(sgrid, exp(logRcurve), col = curveCol, lwd = 2)
   }
   lines(S, R, col = linecol, type = linetype, ...)
@@ -247,19 +243,26 @@ catchSOP <- function(fit){
   list(x = yrs, y = sopY)
 }
 
+##' Internal: blank the catch in years with missing catch weights, where
+##' it cannot be computed.
+##' @keywords internal
+##' @noRd
+blankCatch <- function(fit){
+  CW <- fit$data$catchMeanWeight
+  if(!is.null(CW)){
+    bad <- apply(is.na(CW), 1, any)
+    idx <- which(names(fit$sdrep$value) == "logCatch")
+    fit$sdrep$value[idx[bad]] <- NA_real_
+    fit$sdrep$sd[idx[bad]]    <- NA_real_
+  }
+  fit
+}
+
 ##' @rdname catchplot
 ##' @method catchplot sam
 ##' @export
 catchplot.sam <- function(fit, obs.show = TRUE, ...){
-  CW <- fit$data$catchMeanWeight
-  if(!is.null(CW)){
-    bad <- apply(is.na(CW), 1, any)
-    if(any(bad)){
-      idx <- which(names(fit$sdrep$value) == "logCatch")
-      fit$sdrep$value[idx[bad]] <- NA_real_
-      fit$sdrep$sd[idx[bad]]    <- NA_real_
-    }
-  }
+  fit <- blankCatch(fit)
   ret <- plotit(fit, "logCatch", ylab = "Catch", trans = exp, ...)
   if(obs.show){
     sop <- catchSOP(fit)
@@ -436,6 +439,7 @@ recplot.samset <- function(fit, ...){
 ##' @export
 catchplot.samforecast <- function(fit, obs.show = TRUE, ...){
   fitlocal <- attr(fit, "fit")
+  attr(fit, "fit") <- blankCatch(fitlocal)
   ret <- plotit(fit, "logCatch", ylab = "Catch", trans = exp, ...)
   if(obs.show){
     sop <- catchSOP(fitlocal)
@@ -449,21 +453,9 @@ catchplot.samforecast <- function(fit, obs.show = TRUE, ...){
 ##' @method catchplot samset
 ##' @export
 catchplot.samset <- function(fit, obs.show = TRUE, ...){
-  scrub <- function(f){
-    CW <- f$data$catchMeanWeight
-    if(!is.null(CW)){
-      bad <- apply(is.na(CW), 1, any)
-      if(any(bad)){
-        idx <- which(names(f$sdrep$value) == "logCatch")
-        f$sdrep$value[idx[bad]] <- NA_real_
-        f$sdrep$sd[idx[bad]]    <- NA_real_
-      }
-    }
-    f
-  }
   ref <- attr(fit, "fit")
-  if(!is.null(ref)) attr(fit, "fit") <- scrub(ref)
-  for(i in seq_along(fit)) fit[[i]] <- scrub(fit[[i]])
+  if(!is.null(ref)) attr(fit, "fit") <- blankCatch(ref)
+  for(i in seq_along(fit)) fit[[i]] <- blankCatch(fit[[i]])
   fitlocal <- attr(fit, "fit"); if(is.null(fitlocal)) fitlocal <- fit[[1]]
   ret <- plotit(fit, "logCatch", ylab = "Catch", trans = exp, ...)
   if(obs.show){
@@ -670,8 +662,7 @@ sdplot.sam <- function(fit, barcol = NULL, marg = NULL, ylim = NULL,
   cf <- fit$conf$keyVarObs
   fn <- attr(fit$data, "fleetNames")
   ages <- fit$conf$minAge:fit$conf$maxAge
-  pt <- partable(fit)
-  sd <- unname(exp(pt[grep("logSdLogObs", rownames(pt)), 1]))
+  sd <- exp(fit$pl$logSdLogObs)
   v <- cf
   v[] <- c(NA, sd)[cf + 2]
   res <- data.frame(
@@ -721,11 +712,7 @@ parplot <- function(fit, cor.report.limit = 0.95, ...)
 ##' @export
 parplot.sam <- function(fit, cor.report.limit = 0.95, ...){
   param <- coef(fit)
-  nam   <- names(param)
-  dup   <- duplicated(nam)
-  namadd <- rep(0L, length(nam))
-  for(i in seq_along(dup)[-1]) if(dup[i]) namadd[i] <- namadd[i - 1] + 1L
-  nam <- paste(nam, namadd, sep = "_")
+  nam   <- rownames(partable(fit))
   Sigma <- attr(param, "cov")
   corrs <- stats::cov2cor(Sigma) - diag(length(param))
   rownames(corrs) <- nam; colnames(corrs) <- nam
@@ -818,17 +805,19 @@ corplotCommon <- function(cmats, fleetNames, ...){
 corplot.sam <- function(x, ...){
   if(is.null(x$rep$obsCov))
     stop("fit$rep$obsCov is missing; nothing to plot.")
-  fn <- attr(x$data, "fleetNames")
-  cmats <- lapply(seq_along(x$rep$obsCov), function(i){
-    S <- x$rep$obsCov[[i]]
+  # obsCov has the fleets in order of appearance in the data, without tags
+  fleets <- unique(x$data$aux[, "fleet"])
+  fleets <- fleets[x$data$fleetTypes[fleets] != 5]
+  cmats <- lapply(sort(fleets), function(ff){
+    S <- x$rep$obsCov[[match(ff, fleets)]]
     if(any(is.na(S))) return(matrix(NA, nrow(S), ncol(S)))
     M <- stats::cov2cor(S)
-    a0 <- x$data$minAgePerFleet[i]
+    a0 <- x$data$minAgePerFleet[ff]
     ages <- seq(a0, a0 + nrow(M) - 1L)
     rownames(M) <- ages; colnames(M) <- ages
     M
   })
-  corplotCommon(cmats, fn, ...)
+  corplotCommon(cmats, attr(x$data, "fleetNames")[sort(fleets)], ...)
 }
 
 ##' @rdname corplot
@@ -879,8 +868,7 @@ fitplot.sam <- function(fit, log = TRUE,
   pre  <- pre[keep]
   fleetsSorted <- sort(unique(as.integer(fleets)))
   ages <- sort(unique(as.integer(aux[, "age"])))
-  ages <- ages[ages >= 0]
-  if(length(ages) == 0L) ages <- sort(unique(as.integer(aux[, "age"])))
+  ages <- c(ages[ages >= 0], ages[ages < 0]) # index fleets without age last
   nF <- length(fleetsSorted); nA <- length(ages)
   ylab <- if(log) "log obs" else "obs"
   oldpar <- par(mfrow = c(nA, nF), mar = c(2, 3, 1.5, 0.5),
@@ -893,8 +881,9 @@ fitplot.sam <- function(fit, log = TRUE,
         graphics::plot.new(); next
       }
       yr <- aux[ii, "year"]; o <- order(yr)
-      main <- if(a == ages[1]) strtrim(fn[ff], 30) else ""
-      ylabHere <- if(ff == fleetsSorted[1]) paste0(ylab, " a=", a) else ""
+      firstAge <- ages[ages %in% aux[aux[, "fleet"] == ff, "age"]][1]
+      main <- if(a == firstAge) strtrim(fn[ff], 30) else ""
+      ylabHere <- if(a < 0) ylab else if(ff == fleetsSorted[1]) paste0(ylab, " a=", a) else ""
       plot(yr[o], obs[ii][o], pch = 19, cex = 0.7,
            xlab = "", ylab = ylabHere, main = main, ...)
       lines(yr[o], pre[ii][o], col = "blue", lwd = 2)
@@ -1000,6 +989,12 @@ residplot <- function(fit, resid = NULL, bubbles = TRUE,
   restab <- xtabs(residual ~ year + age + fleet, data = rdf)
   restab[restab == 0] <- NA
 
+  # predictions in the order of the residuals
+  keyRes <- paste(resid$year, resid$fleet, resid$age)
+  keyObs <- paste(fit$data$aux[, "year"], fit$data$aux[, "fleet"], fit$data$aux[, "age"])
+  logPred <- if(identical(keyRes, keyObs)) fit$rep$logPred
+             else fit$rep$logPred[match(keyRes, keyObs)]
+
   nF     <- dim(restab)[3]
   ageRng <- fit$conf$minAge:fit$conf$maxAge
   fnames <- sapply(attr(fit$data, "fleetNames"), substr, start = 0, stop = 14)
@@ -1046,7 +1041,7 @@ residplot <- function(fit, resid = NULL, bubbles = TRUE,
     acf.age.p[fl] <- Box.test(acfvec, type = "Ljung-Box", lag = 1)$p.value
 
     sel  <- rdf$fleet == fl
-    sel2 <- fit$rep$logPred[sel] < median(fit$rep$logPred[sel])
+    sel2 <- logPred[sel] < median(logPred[sel])
     lo   <- rdf$residual[sel][sel2]
     hi   <- rdf$residual[sel][!sel2]
     meanvar[fl]   <- stats::var(hi, na.rm = TRUE) /

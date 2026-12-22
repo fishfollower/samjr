@@ -18,7 +18,8 @@ addRecruitmentCurve(fit, ...)
 )
 }
 \arguments{
-\item{fit}{a samjr \code{sam} fit with SR code 1 or 2.}
+\item{fit}{a samjr \code{sam} fit with SR code 1, 2 or 42 (a custom
+\code{logSRfun} that depends on SSB only).}
 
 \item{...}{unused.}
 
@@ -35,7 +36,7 @@ default is taken from the current plotting region.}
 invisible \code{NULL}.
 }
 \description{
-Overlays the fitted Ricker / Beverton-Holt curve on a SSB-vs-R scatter
+Overlays the fitted Ricker, Beverton-Holt or custom curve on a SSB-vs-R scatter
 (e.g. one drawn by \code{samjr::srplot}). Uses the delta-method to
 attach 95\% pointwise CIs.
 }

@@ -43,20 +43,14 @@ tableit.samforecast <- function(fit, what, x = fit$data$years, trans = function(
   ret
 }
 
-##' Internal: extract a samjr ADREPORT time series and form an
-##' Estimate / Low / High table on the natural scale.
+##' Internal: standard error of each element of parameter \code{nm},
+##' \code{NA} for those fixed by the map.
 ##' @keywords internal
 ##' @noRd
-adrepTable <- function(fit, what){
-  v <- fit$sdrep$value; s <- fit$sdrep$sd
-  idx <- names(v) == what
-  if(!any(idx)) stop(paste("Quantity", what, "not found in sdrep"))
-  est <- exp(v[idx])
-  lo  <- exp(v[idx] - 2 * s[idx])
-  hi  <- exp(v[idx] + 2 * s[idx])
-  ret <- cbind(Estimate = est, Low = lo, High = hi)
-  rownames(ret) <- fit$data$years
-  ret
+parSd <- function(fit, nm){
+  sd <- sqrt(diag(fit$sdrep$cov.fixed))[names(fit$sdrep$par.fixed) == nm]
+  m <- fit$map[[nm]]
+  unname(if(is.null(m)) sd else sd[as.integer(m)])
 }
 
 ##' Time series of estimated spawning stock biomass
@@ -69,7 +63,7 @@ ssbtable <- function(fit, ...) UseMethod("ssbtable")
 ##' @rdname ssbtable
 ##' @method ssbtable sam
 ##' @export
-ssbtable.sam <- function(fit, ...) adrepTable(fit, "logssb")
+ssbtable.sam <- function(fit, ...) tableit(fit, "logssb", trans = exp)
 
 ##' Time series of estimated mean fishing mortality
 ##' @param fit a fitted \code{sam} object.
@@ -81,7 +75,7 @@ fbartable <- function(fit, ...) UseMethod("fbartable")
 ##' @rdname fbartable
 ##' @method fbartable sam
 ##' @export
-fbartable.sam <- function(fit, ...) adrepTable(fit, "logfbar")
+fbartable.sam <- function(fit, ...) tableit(fit, "logfbar", trans = exp)
 
 ##' Time series of estimated recruitment
 ##' @param fit a fitted \code{sam} object.
@@ -93,7 +87,7 @@ rectable <- function(fit, ...) UseMethod("rectable")
 ##' @rdname rectable
 ##' @method rectable sam
 ##' @export
-rectable.sam <- function(fit, ...) adrepTable(fit, "logR")
+rectable.sam <- function(fit, ...) tableit(fit, "logR", trans = exp)
 
 ##' Time series of estimated total catch in weight
 ##' @param fit a fitted \code{sam} object.
@@ -106,7 +100,7 @@ catchtable <- function(fit, ...) UseMethod("catchtable")
 ##' @method catchtable sam
 ##' @export
 catchtable.sam <- function(fit, ...){
-  ret <- adrepTable(fit, "logCatch")
+  ret <- tableit(fit, "logCatch", trans = exp)
   CW  <- fit$data$catchMeanWeight
   if(!is.null(CW)){
     keep <- !apply(is.na(CW), 1, any)
@@ -125,7 +119,7 @@ tsbtable <- function(fit, ...) UseMethod("tsbtable")
 ##' @rdname tsbtable
 ##' @method tsbtable sam
 ##' @export
-tsbtable.sam <- function(fit, ...) adrepTable(fit, "logtsb")
+tsbtable.sam <- function(fit, ...) tableit(fit, "logtsb", trans = exp)
 
 ##' Numbers-at-age table from a samjr fit
 ##' @param fit a fitted \code{sam} object.
@@ -180,7 +174,8 @@ caytable <- function(fit, fleet = which(fit$data$fleetTypes == 0)){
     idx <- fit$conf$keyLogFsta[f, ] + 2L
     F <- cbind(NA, exp(fit$pl$logF))[, idx]
     F[is.na(F)] <- 0
-    M <- fit$data$natMor
+    M <- if(isTRUE(fit$conf$mortalityModel >= 1)) exp(fit$pl$logNM)[seq_along(fit$data$years), ]
+         else fit$data$natMor
     N <- exp(fit$pl$logN)
     F / (F + M) * N * (1 - exp(-F - M))
   }
@@ -205,7 +200,7 @@ partable.sam <- function(fit, ...){
   nam <- names(param)
   dup <- duplicated(nam)
   namadd <- rep(0L, length(nam))
-  for(i in 2:length(dup)) if(dup[i]) namadd[i] <- namadd[i - 1] + 1L
+  for(i in seq_along(dup)[-1]) if(dup[i]) namadd[i] <- namadd[i - 1] + 1L
   nam <- paste(nam, namadd, sep = "_")
   ret <- cbind(param, attr(param, "sd"))
   ex <- exp(ret[, 1])
@@ -223,7 +218,7 @@ partable.sam <- function(fit, ...){
 ##' @return a matrix with one row per non-residual fleet and one column per
 ##' age, holding the estimated log-catchability for each (fleet, age) cell
 ##' that uses one. Cells without a catchability are \code{NA}. The \code{sd}
-##' attribute carries the per-cell standard error.
+##' attribute carries the per-cell standard error (\code{NA} if fixed by \code{map}).
 ##' @export
 qtable <- function(fit, ...) UseMethod("qtable")
 
@@ -234,14 +229,10 @@ qtable.sam <- function(fit, ...){
   nonres <- fit$data$fleetTypes != 0
   key <- fit$conf$keyLogFpar[nonres, , drop = FALSE] + 1L
   key[key == 0] <- NA
-  cf <- coef(fit)
-  cfsd <- attr(cf, "sd")
-  qvec <- cf[names(cf) == "logQ"]
-  qsd  <- cfsd[names(cf) == "logQ"]
-  qt <- matrix(qvec[key], nrow = nrow(key), ncol = ncol(key))
+  qt <- matrix(fit$pl$logQ[key], nrow = nrow(key), ncol = ncol(key))
   rownames(qt) <- attr(fit$data, "fleetNames")[nonres]
   colnames(qt) <- fit$conf$minAge:fit$conf$maxAge
-  sds <- qt; sds[] <- qsd[key]
+  sds <- qt; sds[] <- parSd(fit, "logQ")[key]
   attr(qt, "sd") <- sds
   class(qt) <- "samqtable"
   qt

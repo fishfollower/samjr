@@ -18,7 +18,7 @@ qtable(fit, ...)
 a matrix with one row per non-residual fleet and one column per
 age, holding the estimated log-catchability for each (fleet, age) cell
 that uses one. Cells without a catchability are \code{NA}. The \code{sd}
-attribute carries the per-cell standard error.
+attribute carries the per-cell standard error (\code{NA} if fixed by \code{map}).
 }
 \description{
 Survey catchability (logQ) table from a samjr fit

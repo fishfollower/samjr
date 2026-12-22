@@ -40,7 +40,8 @@ srplot(fit, ...)
 
 \item{addCurve}{if \code{TRUE} (default), overlay the fitted
 stock-recruitment curve when \code{conf$stockRecruitmentModelCode}
-is 1 (Ricker) or 2 (Beverton-Holt).}
+is 1 (Ricker), 2 (Beverton-Holt) or 42 (custom \code{logSRfun} that
+depends on SSB only).}
 
 \item{curveCol}{colour of the fitted SR curve.}
 }
