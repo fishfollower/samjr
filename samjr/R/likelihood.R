@@ -261,6 +261,10 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
       Q_kk = Matrix::t(IminusRho_kk) %*% invV_kk %*% IminusRho_kk
       # Fine from here
       jnll = jnll - dgmrf( as.vector(x_tj), mu = as.vector(xhat_tj), Q = Q_kk, log = TRUE )
+      if(resFlag == 1L){
+        eps <- solve(Matrix::t(Gamma_kk), IminusRho_kk %*% (as.vector(x_tj) - as.vector(xhat_tj)))
+        resR <- eps[(match("logN1", colnames(x_tj)) - 1) * nrow(x_tj) + yIdx]
+      }
     }else if(srmode == 62){
       ar1Mu <- ar1par[1]
       ar1Rho <- 2 * plogis(ar1par[2]) - 1
@@ -279,7 +283,7 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
     }
     if(resFlag == 1L){
       resN <- AD(matrix(0, nrow = ncol, ncol = nrow - 1L))
-      resN[1, yIdx - 1L] <- (logN[yIdx, 1] - pred) / sdR
+      resN[1, yIdx - 1L] <- if(is.null(logSRfun) && srmode == 3) resR else (logN[yIdx, 1] - pred) / sdR
     }
 
     for(y in 2:nrow){

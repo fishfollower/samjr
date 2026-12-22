@@ -138,16 +138,11 @@ residuals.sam <- function(object, discrete = FALSE,
 ##' @importFrom RTMB MakeADFun sdreport
 ##' @export
 procres <- function(fit, seed = 123456, ...){
-  dat2 <- fit$dat
+  dat2 <- toJrDat(fit$data, fit$conf)
   dat2$resFlag <- 1L
-  f2 <- makeJrLikelihood(dat2)
-  randomVars <- c("logN", "logF", "missing")
-  if(dat2$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
-  if(dat2$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
-  if(dat2$matureModel      >= 1) randomVars <- c(randomVars, "logitMO")
-  if(dat2$mortalityModel   >= 1) randomVars <- c(randomVars, "logNM")
+  f2 <- makeJrLikelihood(dat2, fit$conf, fit$logSRfun)
   obj2 <- MakeADFun(f2, fit$pl,
-                    random = randomVars,
+                    random = jrRandomVars(dat2, fit$conf, fit$pl),
                     map = fit$map,
                     silent = TRUE)
   sdr <- sdreport(obj2, par.fixed = fit$opt$par,

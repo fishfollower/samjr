@@ -222,6 +222,23 @@ toJrDat <- function(data, conf, spinoutyear = 10){
   dat
 }
 
+##' Internal: names of the parameters integrated out as random effects,
+##' shared by \code{sam.fit} and \code{procres}.
+##' @keywords internal
+##' @noRd
+jrRandomVars <- function(dat, conf, parameters){
+  rv <- c("logN", "logF", "missing")
+  if(dat$stockWeightModel >= 1) rv <- c(rv, "logSW")
+  if(dat$catchWeightModel >= 1) rv <- c(rv, "logCW")
+  if(dat$matureModel       >= 1) rv <- c(rv, "logitMO")
+  if(dat$mortalityModel    >= 1) rv <- c(rv, "logNM")
+  if("x_tj" %in% names(parameters)){
+    rv <- c(rv, "x_tj")
+    if(isTRUE(conf$dsemRandomMean == 1)) rv <- c(rv, "mu_j")
+  }
+  rv
+}
+
 ##' Fit a samjr state-space stock assessment model
 ##'
 ##' Fits the samjr state-space age-structured assessment model to data
@@ -282,7 +299,7 @@ toJrDat <- function(data, conf, spinoutyear = 10){
 ##' parameters. Required when \code{logSRfun} is set. Defaults to \code{NULL}.
 ##' @param ... currently ignored.
 ##' @return an object of class \code{sam} with elements \code{data},
-##' \code{conf}, \code{parameters}, the flattened \code{dat}, the RTMB
+##' \code{conf}, \code{parameters}, the RTMB
 ##' objective \code{obj}, the optimiser result \code{opt}, and the
 ##' \code{sdrep} returned by \code{\link[RTMB]{sdreport}}.
 ##' @seealso \code{\link{ssbplot}}, \code{\link{fbarplot}},
@@ -333,23 +350,14 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)
-  randomVars <- c("logN", "logF", "missing")
-  if(dat$stockWeightModel >= 1) randomVars <- c(randomVars, "logSW")
-  if(dat$catchWeightModel >= 1) randomVars <- c(randomVars, "logCW")
-  if(dat$matureModel       >= 1) randomVars <- c(randomVars, "logitMO")
-  if(dat$mortalityModel    >= 1) randomVars <- c(randomVars, "logNM")
-  if("x_tj" %in% names(parameters)){
-    randomVars <- c(randomVars, "x_tj")
-    if(isTRUE(conf$dsemRandomMean == 1)) randomVars <- c(randomVars, "mu_j")
-  }
   #browser()
   obj <- MakeADFun(f, parameters,
-                   random = randomVars,
+                   random = jrRandomVars(dat, conf, parameters),
                    map = map,
                    silent = TRUE)
   if(!run){
     fit <- list(data = data, conf = conf, parameters = parameters,
-                dat = dat, obj = obj, logSRfun = logSRfun, logSRinit = logSRinit)
+                obj = obj, logSRfun = logSRfun, logSRinit = logSRinit)
     class(fit) <- "sam"
     return(fit)
   }
@@ -393,7 +401,7 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   if(!inherits(rep, "try-error") && !is.null(rep$Slist))
     rep$obsCov <- rep$Slist
   fit <- list(data = data, conf = conf, parameters = parameters,
-              dat = dat, obj = obj, opt = opt, sdrep = sdr, rep = rep,
+              obj = obj, opt = opt, sdrep = sdr, rep = rep,
               map = map, low = lower, hig = upper,
               logSRfun = logSRfun, logSRinit = logSRinit)
   class(fit) <- "sam"

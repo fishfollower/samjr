@@ -71,7 +71,7 @@ parameters. Required when \code{logSRfun} is set. Defaults to \code{NULL}.}
 }
 \value{
 an object of class \code{sam} with elements \code{data},
-\code{conf}, \code{parameters}, the flattened \code{dat}, the RTMB
+\code{conf}, \code{parameters}, the RTMB
 objective \code{obj}, the optimiser result \code{opt}, and the
 \code{sdrep} returned by \code{\link[RTMB]{sdreport}}.
 }

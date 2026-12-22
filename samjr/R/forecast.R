@@ -235,7 +235,7 @@ forecast.sam <- function(fit,
 
   conf <- fit$conf
   data <- fit$data
-  dat  <- fit$dat
+  dat  <- toJrDat(fit$data, fit$conf)
   keyF <- dat$keyF
   fbarIdx <- dat$fbarIdx
   ages <- dat$age
