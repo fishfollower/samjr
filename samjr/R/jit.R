@@ -24,10 +24,12 @@
 ##' @export
 jit <- function(fit, nojit = 10, par = defpar(fit$data, fit$conf),
                 sd = 0.25, ncores = 1){
+  par$logSRpar <- fit$logSRinit
   parv <- unlist(par)
   pars <- lapply(seq_len(nojit),
                  function(i) utils::relist(parv + rnorm(length(parv), sd = sd), par))
-  fits <- lapply(pars, function(p) sam.fit(fit$data, fit$conf, p))
+  fits <- lapply(pars, function(p) sam.fit(fit$data, fit$conf, p, logSRfun = fit$logSRfun,
+                                          logSRinit = p$logSRpar))
   attr(fits, "fit") <- fit
   attr(fits, "jitflag") <- 1
   class(fits) <- "samset"

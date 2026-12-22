@@ -55,6 +55,7 @@ Year-by-year stochastic projection where each year's Fbar is set by
 \code{\link{hcrFun}(ssb, ...)} applied to that year's simulated SSB.
 Recruitment is sampled from the SR predictor plus a Gaussian residual
 with sd taken from the fit (\code{exp(fit$pl$logSdLogN[1])}).
+A custom \code{logSRfun} is used if it depends on SSB only.
 }
 \examples{
 \donttest{

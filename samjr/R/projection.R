@@ -21,7 +21,7 @@
 ##' @keywords internal
 ##' @noRd
 .projectOneYear <- function(N, fval, bio, sel, srCode, recPars, recNoise,
-                            maxAgePlusGroup = TRUE){
+                            maxAgePlusGroup = TRUE, logRfun = NULL){
   nAge <- length(N)
   Fa <- sel * fval
   Z  <- bio$natMor + Fa
@@ -30,7 +30,9 @@
   catchN <- N * Fa / Z * (1 - exp(-Z))
   catchW <- sum(catchN * bio$landFrac * bio$landMeanWeight)
   survival <- N * exp(-Z)
-  if(srCode %in% c(1L, 2L) && length(recPars) >= 2L){
+  if(!is.null(logRfun)){
+    logRPred <- logRfun(ssb, recPars)
+  } else if(srCode %in% c(1L, 2L) && length(recPars) >= 2L){
     logRPred <- predictLogR(srCode, recPars, log(ssb))
   } else {
     logRPred <- log(N[1])

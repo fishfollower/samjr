@@ -243,7 +243,8 @@ confComments <- function(){
     stockRecruitmentModelCode = c(
       "Stock recruitment code (0 for plain random walk, 1 for Ricker, 2 for Beverton-Holt,",
       "62 for AR(1) on log-recruitment, and 102 for AR(1) with the wsc covariate in the mean).",
-      "Other stock-recruitment functions can be supplied via the logSRfun argument of sam.fit."),
+      "Other stock-recruitment functions can be supplied via the logSRfun argument of sam.fit,",
+      "which then sets the code to 42."),
     dsemVariance = c(
       "Variance parameterisation of the dsem (stockRecruitmentModelCode 3): \"conditional\" means the",
       "dsem variance parameters are innovation variances, \"marginal\" means stationary variances."),

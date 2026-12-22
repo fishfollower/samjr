@@ -15,6 +15,8 @@ runwithout(fit, year, fleet, ...)
   lower = fit$low,
   upper = fit$hig,
   silent = TRUE,
+  logSRfun = if (fit$conf$stockRecruitmentModelCode == 42) fit$logSRfun,
+  logSRinit = if (!is.null(logSRfun)) fit$pl$logSRpar,
   ...
 )
 }
@@ -37,6 +39,10 @@ forwarded to \code{\link{sam.fit}}; default to \code{fit$low} and
 \item{silent}{forwarded to \code{\link{sam.fit}}; defaults to
 \code{TRUE} so re-fits driven by \code{\link{retro}} or
 \code{\link{leaveout}} stay quiet.}
+
+\item{logSRfun, logSRinit}{custom stock-recruitment function and its initial
+values, forwarded to \code{\link{sam.fit}}; default to those of the fit,
+starting at the estimates.}
 }
 \value{
 a new \code{sam} fit.

@@ -68,6 +68,11 @@ perRecruitClosure <- function(fit,
   nAge <- length(ages)
   maxAge <- conf$maxAge
   srCode <- conf$stockRecruitmentModelCode
+  customEq <- srCode == 42L && is.null(.customSRproblem(fit))
+  if(customEq){
+    logRfun <- .customLogR(fit)
+    logSRange <- .customLogSRange(fit)
+  }
   function(logFbar, recPars = NULL){
     Fa <- sel * exp(logFbar)
     Z  <- M + Fa
@@ -97,6 +102,12 @@ perRecruitClosure <- function(fit,
       logYe <- logRe + logYPR
       logDiscYe <- logRe + logDiscYPR
       dSR0  <- srGradAt0(srCode, recPars)
+    } else if(customEq && length(recPars) > 0L){
+      logSe <- .customEquilibrium(logRfun, recPars, logSPR, logSRange)
+      logRe <- logSe - logSPR
+      logYe <- logRe + logYPR
+      logDiscYe <- logRe + logDiscYPR
+      dSR0  <- NA_real_
     } else {
       logSe <- NA_real_
       logRe <- NA_real_

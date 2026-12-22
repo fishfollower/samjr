@@ -50,7 +50,10 @@ list of class \code{sam_referencepoints} with components
   \code{tables}, \code{graphs}, \code{fbarlabel}, \code{stochastic}.
 }
 \description{
-Locate deterministic reference points
+For a custom \code{logSRfun} the equilibrium is found numerically. The points
+that need it (such as \code{"MSY"}) are available if the function depends on
+SSB only, recruits per spawner never increases with SSB, and there is an
+equilibrium without fishing. \code{"Crash"} and \code{"Ext"} are not available.
 }
 \examples{
 \donttest{

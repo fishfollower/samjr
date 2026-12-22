@@ -106,6 +106,13 @@ saithe, data from `customsr`), and each year's Fbar equals
 reproduces the built-in Ricker and Beverton-Holt fits (NEA saithe,
 1960-2020): same nll and same SR parameters at convergence.
 
+`customsrdown` checks that the custom function is also used after the
+fit: `recPars`, `retro`, `leaveout`, `jit`, `simstudy`, Fmsy and `hcr`
+must give the same for a custom Beverton-Holt as for the built-in one.
+MSY must stop for a function that depends on year or has depensation,
+and `hcr` for the first of these. Data from `customsr`. `res.EXP` has the built-in
+results in both columns.
+
 `dsim` fits the same data twice: with random-walk recruitment
 (`model.cfg`) and with dsem recruitment (`conf.cfg`,
 `stockRecruitmentModelCode` 3), where `$dsem_specification` gives

@@ -131,6 +131,9 @@ reduce <- function(data, year = NULL, fleet = NULL, age = NULL, conf = NULL){
 ##' @param silent forwarded to \code{\link{sam.fit}}; defaults to
 ##' \code{TRUE} so re-fits driven by \code{\link{retro}} or
 ##' \code{\link{leaveout}} stay quiet.
+##' @param logSRfun,logSRinit custom stock-recruitment function and its initial
+##' values, forwarded to \code{\link{sam.fit}}; default to those of the fit,
+##' starting at the estimates.
 ##' @param ... extra arguments forwarded to \code{\link{sam.fit}}.
 ##' @return a new \code{sam} fit.
 ##' @export
@@ -141,7 +144,9 @@ runwithout <- function(fit, year, fleet, ...) UseMethod("runwithout")
 ##' @export
 runwithout.sam <- function(fit, year = NULL, fleet = NULL,
                             map = fit$map, lower = fit$low, upper = fit$hig,
-                            silent = TRUE, ...){
+                            silent = TRUE,
+                            logSRfun = if(fit$conf$stockRecruitmentModelCode == 42) fit$logSRfun,
+                            logSRinit = if(!is.null(logSRfun)) fit$pl$logSRpar, ...){
   data <- reduce(fit$data, year = year, fleet = fleet, conf = fit$conf)
   conf <- attr(data, "conf")
   fakefile <- file()
@@ -150,6 +155,7 @@ runwithout.sam <- function(fit, year = NULL, fleet = NULL,
   close(fakefile)
   par <- defpar(data, conf)
   newMap <- attr(par, "map")
+  par$logSRpar <- logSRinit
   for(nm in names(map)){
     if(length(map[[nm]]) != length(par[[nm]])) map[[nm]] <- newMap[[nm]]
   }
@@ -160,7 +166,7 @@ runwithout.sam <- function(fit, year = NULL, fleet = NULL,
     if(length(par[[nm]]) == length(fit$pl[[nm]])) par[[nm]] <- fit$pl[[nm]]
   }
   sam.fit(data, conf, par, map = map, lower = lower, upper = upper,
-          silent = silent, ...)
+          silent = silent, logSRfun = logSRfun, logSRinit = logSRinit, ...)
 }
 
 ##' Retrospective analysis of a samjr fit

@@ -10,8 +10,9 @@ recPars(fit)
 \item{fit}{a samjr \code{sam} object.}
 }
 \value{
-length-2 numeric vector of SR parameters or
-  \code{numeric(0)} for SR code 0.
+length-2 numeric vector of SR parameters, the parameters of
+  \code{logSRfun} for a custom function (SR code 42), or
+  \code{numeric(0)} for other SR codes.
 }
 \description{
 Extract SR parameters from a samjr fit

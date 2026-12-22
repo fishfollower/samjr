@@ -8,7 +8,7 @@ srProperties(srCode)
 }
 \arguments{
 \item{srCode}{integer SR-model code (0 random walk, 1 Ricker,
-2 Beverton-Holt, 62 AR(1), 102 AR(1) with \code{wsc}). Other codes are
+2 Beverton-Holt, 42 custom \code{logSRfun}, 62 AR(1), 102 AR(1) with \code{wsc}). Other codes are
 not supported.}
 }
 \value{

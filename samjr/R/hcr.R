@@ -40,6 +40,7 @@ hcrFun <- function(ssb, Ftarget, Btrigger, Forigin = 0, Borigin = 0,
 ##' \code{\link{hcrFun}(ssb, ...)} applied to that year's simulated SSB.
 ##' Recruitment is sampled from the SR predictor plus a Gaussian residual
 ##' with sd taken from the fit (\code{exp(fit$pl$logSdLogN[1])}).
+##' A custom \code{logSRfun} is used if it depends on SSB only.
 ##'
 ##' @param fit a samjr \code{sam} fit.
 ##' @param nYears number of forecast years.
@@ -93,6 +94,12 @@ hcr.sam <- function(fit,
   bio <- averageBio(fit, aveIdx)
   sel <- if(!is.null(customSel)) customSel else selectivityFromLogF(fit, selYears)
   srCode <- fit$conf$stockRecruitmentModelCode
+  logRfun <- NULL
+  if(srCode == 42L){
+    problem <- .customSRproblem(fit)
+    if(!is.null(problem)) stop("hcr not available: ", problem)
+    logRfun <- .customLogR(fit)
+  }
   rp <- recPars(fit)
   st <- .initState(fit)
   nAge <- length(st$N)
@@ -112,7 +119,8 @@ hcr.sam <- function(fit,
       fval <- ruleClosure(ssbCur)
       step <- .projectOneYear(Ns, fval, bio, sel, srCode, rp,
                               recNoise = stats::rnorm(1, 0, st$sigmaR),
-                              maxAgePlusGroup = maxAgePlusGroup)
+                              maxAgePlusGroup = maxAgePlusGroup,
+                              logRfun = logRfun)
       Nsim[s, ] <- step$N
       ssbMat[s, y] <- step$ssb
       fMat[s, y]   <- fval

@@ -37,7 +37,7 @@ simulate.sam <- function(object, nsim = 1, seed = NULL, full.data = TRUE, condit
       data2$logobs[naIdx] <- object$pl$missing
     }
     dat <- toJrDat(data2, object$conf)
-    f   <- makeJrLikelihood(dat)
+    f   <- makeJrLikelihood(dat, object$conf, object$logSRfun)
     parameters <- object$pl
     parameters$missing <- numeric(0)
     objnew <- MakeADFun(f, parameters, random = NULL, silent = TRUE)
@@ -82,7 +82,8 @@ simstudy <- function(fit, nsim, ncores = parallel::detectCores()){
         par0[[nm]][] <- fit$pl[[nm]]
       }
     }
-    sam.fit(x, fit$conf, par0, map = fit$map, silent = TRUE)
+    sam.fit(x, fit$conf, par0, map = fit$map, silent = TRUE,
+            logSRfun = fit$logSRfun, logSRinit = fit$pl$logSRpar)
   }
   if(ncores > 1){
     cl <- parallel::makeCluster(ncores)

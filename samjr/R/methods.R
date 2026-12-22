@@ -398,6 +398,7 @@ modelDescription <- function(fit){
   push("### Process model")
   srLab <- c("0" = "random walk on log-recruitment",
              "1" = "Ricker", "2" = "Beverton-Holt",
+             "42" = "custom function (logSRfun)",
              "62" = "AR(1) on log-recruitment",
              "102" = "AR(1) on log-recruitment with wsc in the mean")
   srKey <- as.character(conf$stockRecruitmentModelCode)

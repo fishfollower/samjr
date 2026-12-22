@@ -58,8 +58,9 @@ iteration. \code{FALSE} by default.}
 arguments, \code{S} (the relevant lagged spawning stock biomass) and
 \code{pv} (the recruitment parameter vector), returning predicted
 log-recruitment. When non-\code{NULL} it overrides the model selected by
-\code{conf$stockRecruitmentModelCode}, and any conf-based \code{rickerpar}
-/ \code{bhpar} / \code{ar1par} are fixed (mapped out). Use only AD-compatible operations
+\code{conf$stockRecruitmentModelCode}, which is set to 42 in the returned
+fit, and any \code{rickerpar} / \code{bhpar} / \code{ar1par} are dropped.
+Use only AD-compatible operations
 (\code{log}, \code{exp}, arithmetic, indexing) so RTMB can tape it.
 Defaults to \code{NULL}.}
 

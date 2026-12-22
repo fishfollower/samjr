@@ -8,6 +8,11 @@
 
 ##' Locate deterministic reference points
 ##'
+##' For a custom \code{logSRfun} the equilibrium is found numerically. The points
+##' that need it (such as \code{"MSY"}) are available if the function depends on
+##' SSB only, recruits per spawner never increases with SSB, and there is an
+##' equilibrium without fishing. \code{"Crash"} and \code{"Ext"} are not available.
+##'
 ##' @param fit a samjr \code{sam} fit.
 ##' @param refpoints character vector of RP specifications, e.g.
 ##'   \code{c("MSY", "0.35SPR", "Fmax")}. See \code{\link{parseRefpoint}}.
@@ -83,7 +88,7 @@ referencepoints.sam <- function(fit, refpoints,
   rows <- list()
   fmsyCached <- NA_real_
   for(rp in merged){
-    .validateRP(rp$rpType, srCode)
+    .validateRP(rp$rpType, srCode, fit, base0$logSPR)
     if(rp$rpType == 2L){
       if(is.na(fmsyCached)){
         loc <- .locateRP(1L, NA_real_, perRec, rpHat, base0, Fsequence, fit,
@@ -146,7 +151,7 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
 
 ## -------- internal helpers --------
 
-.validateRP <- function(rpType, srCode){
+.validateRP <- function(rpType, srCode, fit, logSPR0){
   prop <- srProperties(srCode)
   needsEq    <- rpType %in% c(1L, 2L, 6L, 7L, 8L, 9L, 11L)
   needsGrad  <- rpType %in% c(10L, 11L)
@@ -160,6 +165,10 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
   if(needsCmp && !prop$isCompensatory)
     stop("Reference point (Crash) requires compensatory SR; not available for ",
          prop$name)
+  if(needsEq && srCode == 42L){
+    problem <- .customSRproblem(fit, logSPR0)
+    if(!is.null(problem)) stop("Reference point not available: ", problem)
+  }
   if(rpType == 12L) stop("Lim reference point not implemented")
   invisible(NULL)
 }
@@ -283,7 +292,8 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
   nm <- rownames(H)
   srCode <- fit$conf$stockRecruitmentModelCode
   recNm <- if(srCode == 1L) "rickerpar"
-           else if(srCode == 2L) "bhpar" else NA_character_
+           else if(srCode == 2L) "bhpar"
+           else if(srCode == 42L) "logSRpar" else NA_character_
   recIdx <- if(!is.na(recNm)) which(nm == recNm) else integer(0)
   logFblock <- which(nm == "logF")
   if(length(logFblock) == 0L) return(empty)
@@ -294,7 +304,8 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
                                   (0:(nLogFstates - 1L)) * nYears, "+"))
   selLogFidx <- logFblock[posInBlock]
   lpb <- fit$obj$env$last.par.best
-  list(recIdx = recIdx, selLogFidx = selLogFidx,
+  recMap <- if(!is.na(recNm)) fit$map[[recNm]]
+  list(recIdx = recIdx, recMap = recMap, selLogFidx = selLogFidx,
        recPars = if(length(recIdx) > 0) as.numeric(lpb[recIdx]) else numeric(0),
        selLogF = as.numeric(lpb[selLogFidx]))
 }
@@ -360,7 +371,12 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
     nRec <- length(spec$recIdx)
     h <- 1e-5
     decompose <- function(p){
-      list(rec = if(nRec > 0) p[seq_len(nRec)] else numeric(0),
+      rec <- rpHat
+      if(nRec > 0){
+        k <- if(is.null(spec$recMap)) seq_along(rec) else as.integer(spec$recMap)
+        rec[!is.na(k)] <- p[k[!is.na(k)]]
+      }
+      list(rec = rec,
            selLogF = p[(nRec + 1L):length(p)])
     }
     evalAt <- function(rec, selLogF){

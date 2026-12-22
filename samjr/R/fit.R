@@ -290,8 +290,9 @@ jrRandomVars <- function(dat, conf, parameters){
 ##' arguments, \code{S} (the relevant lagged spawning stock biomass) and
 ##' \code{pv} (the recruitment parameter vector), returning predicted
 ##' log-recruitment. When non-\code{NULL} it overrides the model selected by
-##' \code{conf$stockRecruitmentModelCode}, and any conf-based \code{rickerpar}
-##' / \code{bhpar} / \code{ar1par} are fixed (mapped out). Use only AD-compatible operations
+##' \code{conf$stockRecruitmentModelCode}, which is set to 42 in the returned
+##' fit, and any \code{rickerpar} / \code{bhpar} / \code{ar1par} are dropped.
+##' Use only AD-compatible operations
 ##' (\code{log}, \code{exp}, arithmetic, indexing) so RTMB can tape it.
 ##' Defaults to \code{NULL}.
 ##' @param logSRinit initial values for the parameter vector \code{pv} passed
@@ -337,16 +338,21 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   moved <- intersect(c("dsem_variance", "randomVars"), names(list(...)))
   if(length(moved) > 0)
     stop(paste(moved, collapse = ", "), " moved to conf$dsemVariance and conf$dsemRandomMean")
-  dat <- toJrDat(data, conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
     if(is.null(logSRinit)) stop("logSRinit must be supplied when logSRfun is set")
+    if(!is.null(parameters$x_tj))
+      stop("logSRfun cannot be combined with stockRecruitmentModelCode 3 (dsem)")
     parameters$logSRpar <- as.numeric(logSRinit)
+    conf$stockRecruitmentModelCode <- 42
     for(nm in c("rickerpar", "bhpar", "ar1par")){
-      if(length(parameters[[nm]]) > 0 && is.null(map[[nm]]))
-        map[[nm]] <- factor(rep(NA, length(parameters[[nm]])))
+      parameters[[nm]] <- numeric(0)
+      map[[nm]] <- NULL
     }
+  }else if(conf$stockRecruitmentModelCode == 42){
+    stop("stockRecruitmentModelCode 42 needs a custom logSRfun")
   }
+  dat <- toJrDat(data, conf)
   f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)

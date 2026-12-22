@@ -184,7 +184,7 @@ extendForBoundary <- function(fit, ns){
   if(active$MO) newPar$logitMO <- pad(oldPl$logitMO, ns)
   if(active$NM) newPar$logNM   <- pad(oldPl$logNM,   ns)
 
-  newF <- makeJrLikelihood(newDat)
+  newF <- makeJrLikelihood(newDat, fit$conf, fit$logSRfun)
   randomVars <- c("logN", "logF", "missing")
   if(active$SW) randomVars <- c(randomVars, "logSW")
   if(active$CW) randomVars <- c(randomVars, "logCW")
