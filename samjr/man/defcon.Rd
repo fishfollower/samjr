@@ -38,7 +38,8 @@ matrices for the F process, N process, and observation variances.}
 \item{\code{obsCorStruct}}{factor with levels \code{ID}, \code{AR},
 \code{US} controlling observation cross-age correlation per fleet.}
 \item{\code{keyCorObs}}{matrix of integer indices for AR or IGAR
-correlation parameters.}
+correlation parameters. An \code{AR} fleet with only \code{NA}'s gets one
+common parameter, which is a standard AR(1).}
 \item{\code{stockRecruitmentModelCode}}{0 = random walk, 1 = Ricker,
 2 = Beverton-Holt, 62 = AR(1), 102 = AR(1) with the \code{wsc} covariate
 in the mean.}

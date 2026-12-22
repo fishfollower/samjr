@@ -43,7 +43,8 @@ setS <- function(x){
 ##' \item{\code{obsCorStruct}}{factor with levels \code{ID}, \code{AR},
 ##' \code{US} controlling observation cross-age correlation per fleet.}
 ##' \item{\code{keyCorObs}}{matrix of integer indices for AR or IGAR
-##' correlation parameters.}
+##' correlation parameters. An \code{AR} fleet with only \code{NA}'s gets one
+##' common parameter, which is a standard AR(1).}
 ##' \item{\code{stockRecruitmentModelCode}}{0 = random walk, 1 = Ricker,
 ##' 2 = Beverton-Holt, 62 = AR(1), 102 = AR(1) with the \code{wsc} covariate
 ##' in the mean.}
@@ -239,6 +240,7 @@ confComments <- function(){
     keyCorObs = c(
       "Coupling of correlation parameters can only be specified if the AR(1) structure is chosen above.",
       "NA's indicate where correlation parameters can be specified (-1 where they cannot).",
+      "An \"AR\" fleet with only NA's gets one common parameter, which is a standard AR(1).",
       "Columns are pairs of neighbouring ages."),
     stockRecruitmentModelCode = c(
       "Stock recruitment code (0 for plain random walk, 1 for Ricker, 2 for Beverton-Holt,",
@@ -469,5 +471,22 @@ loadConf <- function(dat, file, patch = TRUE){
   for(n in names(dconf)){
     if(hasKey[n]) conf[[n]] <- readByType(dconf[[n]], n)
   }
+  conf
+}
+
+##' Internal: give each \code{"AR"} fleet with nothing set in
+##' \code{keyCorObs} one common new parameter, which is a standard AR(1).
+##' @keywords internal
+##' @noRd
+fillCorObs <- function(conf){
+  key <- conf$keyCorObs
+  for(f in which(conf$obsCorStruct == "AR")){
+    open <- is.na(key[f, ])
+    if(!any(open)) next
+    if(any(key[f, ] >= 0, na.rm = TRUE))
+      stop("keyCorObs is only partly filled in for fleet ", f, ": set all the NA's, or none to get a standard AR(1)")
+    key[f, open] <- max(-1, key, na.rm = TRUE) + 1
+  }
+  conf$keyCorObs <- key
   conf
 }

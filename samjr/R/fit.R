@@ -87,6 +87,7 @@ spinoutYears <- function(parameters, data){
 ##' @keywords internal
 ##' @noRd
 toJrDat <- function(data, conf, spinoutyear = 10){
+  conf <- fillCorObs(conf)
   dat <- list()
   dat$logobs      <- data$logobs
   dat$aux         <- data$aux
@@ -354,6 +355,7 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   moved <- intersect(c("dsem_variance", "randomVars"), names(list(...)))
   if(length(moved) > 0)
     stop(paste(moved, collapse = ", "), " moved to conf$dsemVariance and conf$dsemRandomMean")
+  conf <- fillCorObs(conf)
   if(!is.null(logSRfun)){
     if(!is.function(logSRfun)) stop("logSRfun must be a function of (S, pv)")
     if(is.null(logSRinit)) stop("logSRinit must be supplied when logSRfun is set")
