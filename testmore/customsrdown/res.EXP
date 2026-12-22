@@ -1,0 +1,48 @@
+Custom stock-recruitment function
+
+fit, nll
+builtin custom
+560.41 560.41
+
+recPars
+builtin custom
+1.85 1.85
+-10.27 -10.27
+
+retro, nll
+builtin custom
+548.27 548.27
+
+leaveout fleet 2, nll
+builtin custom
+529.60 529.60
+
+jit, nll
+builtin custom
+560.41 560.41
+
+simstudy, nll
+builtin custom
+521.83 521.83
+
+F at 0.1dYPR and 0.35SPR
+builtin custom
+0.14 0.14
+0.15 0.15
+
+Fmsy, low, high
+builtin custom
+0.25 0.25
+0.17 0.17
+0.36 0.36
+
+hcr, SSB in 1000 t
+builtin custom
+542.94 542.94
+518.40 518.40
+485.07 485.07
+
+by year, MSY: Reference point not available: logSRfun depends on more than SSB (for example on year), so there is no single recruitment curve
+by year, hcr: hcr not available: logSRfun depends on more than SSB (for example on year), so there is no single recruitment curve
+depensation, MSY: Reference point not available: recruits per spawner increases with SSB for this logSRfun, so there can be several equilibria
+depensation, hcr: runs
