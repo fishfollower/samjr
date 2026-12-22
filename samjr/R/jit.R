@@ -15,14 +15,15 @@
 ##' \code{\link{sam.fit}}.
 ##' @param nojit number of jittered re-fits.
 ##' @param par initial parameter list to jitter around. Defaults to
-##' \code{defpar(fit$data, fit$conf)}.
+##' \code{\link{defpar}} for the data and configuration of the fit.
 ##' @param sd standard deviation of the Gaussian jitter applied to the
 ##' flat parameter vector.
 ##' @param ncores ignored in samjr (always serial).
 ##' @return a \code{samset} (list of \code{sam} fits) with the original
 ##' fit attached as \code{attr(., "fit")}.
 ##' @export
-jit <- function(fit, nojit = 10, par = defpar(fit$data, fit$conf),
+jit <- function(fit, nojit = 10,
+                par = defpar(fit$data, fit$conf, spinoutYears(fit$pl, fit$data)),
                 sd = 0.25, ncores = 1){
   par$logSRpar <- fit$logSRinit
   parv <- unlist(par)

@@ -153,7 +153,7 @@ runwithout.sam <- function(fit, year = NULL, fleet = NULL,
   sink(fakefile); saveConf(conf, file = ""); sink()
   conf <- loadConf(data, fakefile, patch = TRUE)
   close(fakefile)
-  par <- defpar(data, conf)
+  par <- defpar(data, conf, spinoutYears(fit$pl, fit$data))
   newMap <- attr(par, "map")
   par$logSRpar <- logSRinit
   for(nm in names(map)){

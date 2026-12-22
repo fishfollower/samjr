@@ -36,7 +36,7 @@ simulate.sam <- function(object, nsim = 1, seed = NULL, full.data = TRUE, condit
       naIdx <- which(is.na(data2$logobs))
       data2$logobs[naIdx] <- object$pl$missing
     }
-    dat <- toJrDat(data2, object$conf)
+    dat <- toJrDat(data2, object$conf, spinoutYears(object$pl, data2))
     f   <- makeJrLikelihood(dat, object$conf, object$logSRfun)
     parameters <- object$pl
     parameters$missing <- numeric(0)
@@ -75,7 +75,7 @@ simulate.sam <- function(object, nsim = 1, seed = NULL, full.data = TRUE, condit
 simstudy <- function(fit, nsim, ncores = parallel::detectCores()){
   simdata <- simulate(fit, nsim = nsim, full.data = TRUE)
   refit <- function(x){
-    par0 <- defpar(x, fit$conf)
+    par0 <- defpar(x, fit$conf, spinoutYears(fit$pl, fit$data))
     for(nm in names(par0)){
       if(nm %in% names(fit$pl) &&
          length(par0[[nm]]) == length(fit$pl[[nm]])){

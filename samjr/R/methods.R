@@ -138,7 +138,7 @@ residuals.sam <- function(object, discrete = FALSE,
 ##' @importFrom RTMB MakeADFun sdreport
 ##' @export
 procres <- function(fit, seed = 123456, ...){
-  dat2 <- toJrDat(fit$data, fit$conf)
+  dat2 <- toJrDat(fit$data, fit$conf, spinoutYears(fit$pl, fit$data))
   dat2$resFlag <- 1L
   f2 <- makeJrLikelihood(dat2, fit$conf, fit$logSRfun)
   obj2 <- MakeADFun(f2, fit$pl,

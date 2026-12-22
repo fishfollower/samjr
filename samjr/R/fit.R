@@ -61,6 +61,16 @@ drawConvPlot <- function(nllVec, maxgrVec){
   mtext("|maxgr|", side = 4, line = 2.5, col = "red")
 }
 
+##' Internal: number of spinout years in the biology process matrices of a
+##' parameter list (10 if there are none).
+##' @keywords internal
+##' @noRd
+spinoutYears <- function(parameters, data){
+  rows <- unlist(lapply(parameters[c("logSW", "logCW", "logitMO", "logNM")], NROW))
+  rows <- rows[rows > 0]
+  if(length(rows) == 0) 10 else rows[[1]] - length(data$years)
+}
+
 ##' Internal: translate a (data, conf) pair into the flat \code{dat} list
 ##' consumed by the samjr RTMB likelihood.
 ##'
@@ -363,7 +373,7 @@ sam.fit <- function(data, conf, parameters, map = attr(parameters,"map"),
   }else if(conf$stockRecruitmentModelCode == 42){
     stop("stockRecruitmentModelCode 42 needs a custom logSRfun")
   }
-  dat <- toJrDat(data, conf)
+  dat <- toJrDat(data, conf, spinoutYears(parameters, data))
   f <- makeJrLikelihood(dat, conf, logSRfun)   # need to pass 'conf' for DSEM
   nmissing <- sum(is.na(dat$logobs))
   parameters$missing <- numeric(nmissing)

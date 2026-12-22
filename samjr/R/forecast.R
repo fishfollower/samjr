@@ -168,12 +168,7 @@ extendForBoundary <- function(fit, ns){
                  NM = fit$conf$mortalityModel    >= 1)
   if(!any(unlist(active))) return(list(par = oldPl, obj = NULL))
 
-  origSpin <- if(active$SW) nrow(oldPl$logSW)
-              else if(active$CW) nrow(oldPl$logCW)
-              else if(active$MO) nrow(oldPl$logitMO)
-              else nrow(oldPl$logNM)
-  origSpin <- origSpin - length(fit$data$years)
-  newSpin  <- origSpin + ns
+  newSpin <- spinoutYears(oldPl, fit$data) + ns
 
   newDat <- toJrDat(fit$data, fit$conf, spinoutyear = newSpin)
 

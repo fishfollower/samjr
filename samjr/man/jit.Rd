@@ -4,7 +4,13 @@
 \alias{jit}
 \title{Jitter starting values and re-fit a samjr model}
 \usage{
-jit(fit, nojit = 10, par = defpar(fit$data, fit$conf), sd = 0.25, ncores = 1)
+jit(
+  fit,
+  nojit = 10,
+  par = defpar(fit$data, fit$conf, spinoutYears(fit$pl, fit$data)),
+  sd = 0.25,
+  ncores = 1
+)
 }
 \arguments{
 \item{fit}{a fitted \code{sam} object as returned by
@@ -13,7 +19,7 @@ jit(fit, nojit = 10, par = defpar(fit$data, fit$conf), sd = 0.25, ncores = 1)
 \item{nojit}{number of jittered re-fits.}
 
 \item{par}{initial parameter list to jitter around. Defaults to
-\code{defpar(fit$data, fit$conf)}.}
+\code{\link{defpar}} for the data and configuration of the fit.}
 
 \item{sd}{standard deviation of the Gaussian jitter applied to the
 flat parameter vector.}
