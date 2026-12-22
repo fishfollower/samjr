@@ -21,7 +21,10 @@
 ##' @param fit fitted \code{sam} object from \code{\link{sam.fit}}.
 ##' @param fscale,fval,catchval,landval scenario specifications; for each
 ##' forecast year exactly one of them must be non-\code{NA}. The scenario
-##' length determines the forecast horizon.
+##' length determines the forecast horizon. For \code{fval}, \code{catchval} and
+##' \code{landval} all simulations are scaled by one common factor per year,
+##' chosen such that \code{estimate} over the simulated Fbar, catch or landings
+##' equals the target. Landings use the landing mean weights.
 ##' @param nosim number of stochastic simulations (default 1000). Ignored when
 ##' \code{deterministic = TRUE}.
 ##' @param year.base last observed year used as the starting state.
@@ -403,33 +406,20 @@ forecast.sam <- function(fit,
   resampleN <- function(n){
     if(deterministic) rep(mean(recpool), n) else sample(recpool, n, replace = TRUE)
   }
-  applyScenario <- function(F_mat, scenario, sw, cw, nm, lf, lw, Nmat){
+  yieldSim <- function(F_mat, wMat, nmMat, Nmat){
+    Z <- F_mat + nmMat
+    rowSums(Nmat * F_mat / Z * (1 - exp(-Z)) * wMat)
+  }
+  # one common F scale for all simulations, such that estimate() over them hits the target
+  applyScenario <- function(F_mat, scenario, cwMat, landwMat, nmMat, Nmat){
     if(!is.na(scenario["fscale"])) return(F_mat * scenario["fscale"])
-    if(!is.na(scenario["fval"])){
-      curfbar <- mean(F_mat[1, fbarIdx])
-      return(F_mat * (scenario["fval"] / curfbar))
-    }
-    Nmean <- colMeans(Nmat)
-    Fbase <- F_mat[1, ]
-    if(!is.na(scenario["catchval"])){
-      f_root <- function(s){
-        Fnew <- Fbase * s
-        Z <- Fnew + nm
-        sum(Nmean * Fnew / Z * (1 - exp(-Z)) * cw) - scenario["catchval"]
-      }
-      s <- stats::uniroot(f_root, c(1e-3, 100))$root
-      return(F_mat * s)
-    }
-    if(!is.na(scenario["landval"])){
-      f_root <- function(s){
-        Fnew <- Fbase * s
-        Z <- Fnew + nm
-        sum(Nmean * Fnew / Z * (1 - exp(-Z)) * cw * lf) - scenario["landval"]
-      }
-      s <- stats::uniroot(f_root, c(1e-3, 100))$root
-      return(F_mat * s)
-    }
-    F_mat
+    if(!is.na(scenario["fval"]))
+      return(F_mat * (scenario["fval"] / estimate(rowMeans(F_mat[, fbarIdx, drop = FALSE]))))
+    isCatch <- !is.na(scenario["catchval"])
+    goal <- if(isCatch) scenario["catchval"] else scenario["landval"]
+    wMat <- if(isCatch) cwMat else landwMat
+    f_root <- function(s) estimate(yieldSim(F_mat * s, wMat, nmMat, Nmat)) - goal
+    F_mat * stats::uniroot(f_root, c(0, 100), tol = 1e-8)$root
   }
 
   simlist <- list()
@@ -522,11 +512,11 @@ forecast.sam <- function(fit,
     }
     pfMat <- matrix(rep(pf, each = Nsim), nrow = Nsim)
     pmMat <- matrix(rep(pm, each = Nsim), nrow = Nsim)
-    lfMat <- matrix(rep(lf, each = Nsim), nrow = Nsim)
+    landwMat <- matrix(rep(lf * lw, each = Nsim), nrow = Nsim)
 
     scen <- c(fscale = fscale[i], fval = fval[i],
               catchval = catchval[i], landval = landval[i])
-    Fmat <- applyScenario(Fmat, scen, sw, cw, nm, lf, lw, Nmat)
+    Fmat <- applyScenario(Fmat, scen, cwMat, landwMat, nmMat, Nmat)
     if(!is.null(Fmat_state)){
       firstIdxByState <- match(seq_len(nFstate), keyF)
       Fmat_state <- Fmat[, firstIdxByState, drop = FALSE]
@@ -536,8 +526,8 @@ forecast.sam <- function(fit,
     prevZ <- Z
 
     fbarsim  <- rowMeans(Fmat[, fbarIdx, drop = FALSE])
-    catchsim <- rowSums(Nmat * Fmat / Z * (1 - exp(-Z)) * cwMat)
-    landsim  <- rowSums(Nmat * Fmat / Z * (1 - exp(-Z)) * cwMat * lfMat)
+    catchsim <- yieldSim(Fmat, cwMat, nmMat, Nmat)
+    landsim  <- yieldSim(Fmat, landwMat, nmMat, Nmat)
     Zssb     <- pmMat * nmMat + Fmat * pfMat
     ssbsim   <- rowSums(Nmat * exp(-Zssb) * moMat * swMat)
     recsim   <- Nmat[, 1]

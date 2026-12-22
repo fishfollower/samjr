@@ -38,7 +38,10 @@ forecast(fit, ...)
 
 \item{fscale, fval, catchval, landval}{scenario specifications; for each
 forecast year exactly one of them must be non-\code{NA}. The scenario
-length determines the forecast horizon.}
+length determines the forecast horizon. For \code{fval}, \code{catchval} and
+\code{landval} all simulations are scaled by one common factor per year,
+chosen such that \code{estimate} over the simulated Fbar, catch or landings
+equals the target. Landings use the landing mean weights.}
 
 \item{nosim}{number of stochastic simulations (default 1000). Ignored when
 \code{deterministic = TRUE}.}

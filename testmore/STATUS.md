@@ -76,6 +76,12 @@ values come from the snapshot `hcrSAM.rds`; rebuild it with
 is compared, because SAM 0.12.0's `hcr()` projection stops with
 "Forecast type not implemented".
 
+`forecastsam` compares `forecast()` with SAM's for `fscale`, `fval`,
+`catchval`, `landval` and a mix of them (nscod, 100 simulations, same
+random draws). `res.EXP` is SAM's own output (stockassessment 0.12.1):
+the same script run with `library(stockassessment)`. M is set equal in
+2011-2015, because the two packages time M differently (see above).
+
 `hcrcheck` checks the `hcr()` projection with recruitment noise switched
 off: at constant F it settles at the per-recruit SPR and YPR (nscod
 random-walk fit) and at the Ricker and Beverton-Holt equilibria (NEA
