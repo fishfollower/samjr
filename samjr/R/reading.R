@@ -269,9 +269,9 @@ read.data.files <- function(dir = "."){
 ##' @param dis.mean.weight year-by-age mean weight of discards.
 ##' @param land.mean.weight year-by-age mean weight of landings.
 ##' @param natural.mortality year-by-age natural mortality.
-##' @param prop.f year-by-age proportion of F before spawning.
-##' @param prop.m year-by-age proportion of M before spawning.
-##' @param land.frac year-by-age landing fraction.
+##' @param prop.f year-by-age proportion of F before spawning (default 0).
+##' @param prop.m year-by-age proportion of M before spawning (default 0).
+##' @param land.frac year-by-age landing fraction (default 1).
 ##' @param recapture reserved for future use; must be \code{NULL}.
 ##' @param wsc optional recruitment covariate (single-column matrix or vector)
 ##' used by \code{stockRecruitmentModelCode} 102. Rows are aligned to the
@@ -417,12 +417,11 @@ setup.sam.data <- function(fleets = NULL, surveys = NULL, residual.fleet = NULL,
     ret
   }
 
-  if(is.null(prop.m))
-    prop.m <- matrix(0, nrow = nrow(residual.fleet), ncol = ncol(residual.fleet))
-  if(is.null(land.frac))
-    land.frac <- matrix(1, nrow = nrow(residual.fleet), ncol = ncol(residual.fleet))
-  if(is.null(prop.f))
-    prop.f <- matrix(0, nrow = nrow(residual.fleet), ncol = ncol(residual.fleet))
+  constant <- function(value) matrix(value, length(newyear), ncol(natural.mortality),
+                                     dimnames = list(newyear, colnames(natural.mortality)))
+  if(is.null(prop.m)) prop.m <- constant(0)
+  if(is.null(prop.f)) prop.f <- constant(0)
+  if(is.null(land.frac)) land.frac <- constant(1)
   if(!is.null(wsc)){
     wsc <- as.matrix(wsc)[, 1, drop = FALSE]
     wscYears <- if(is.null(rownames(wsc))) min(newyear) + seq_len(nrow(wsc)) - 1L

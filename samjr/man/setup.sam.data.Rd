@@ -41,11 +41,11 @@ setup.sam.data(
 
 \item{natural.mortality}{year-by-age natural mortality.}
 
-\item{prop.f}{year-by-age proportion of F before spawning.}
+\item{prop.f}{year-by-age proportion of F before spawning (default 0).}
 
-\item{prop.m}{year-by-age proportion of M before spawning.}
+\item{prop.m}{year-by-age proportion of M before spawning (default 0).}
 
-\item{land.frac}{year-by-age landing fraction.}
+\item{land.frac}{year-by-age landing fraction (default 1).}
 
 \item{recapture}{reserved for future use; must be \code{NULL}.}
 
