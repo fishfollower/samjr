@@ -88,6 +88,12 @@ process noise and deterministic ones, and checks the ages of the `procres`
 residuals. The log(F) line of `procres` in `res.EXP` is not SAM's, as SAM
 labels those ages 1-7 instead of 3-10.
 
+`ssbnoF` compares fits with SAM's when ages 1 and 2 have no F and half
+of F is before spawning (`propF` 0.5), so SSB in the likelihood must use
+F = 0 at those ages: Beverton-Holt, Ricker and an SSB index, plus a
+Beverton-Holt fit with `propF` 0. Data from `codIN3Ben` with maturity at
+age 2 set to 0.5 and a made-up index. `res.EXP` is SAM's output.
+
 `hcrcheck` checks the `hcr()` projection with recruitment noise switched
 off: at constant F it settles at the per-recruit SPR and YPR (nscod
 random-walk fit) and at the Ricker and Beverton-Holt equilibria (NEA

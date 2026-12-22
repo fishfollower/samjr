@@ -181,7 +181,7 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
         predS <- z[-ncol]
         predS[ncol - 1] <- log(exp(predS[ncol - 1]) + exp(z[ncol]))
         simN[y, -1] <- rnorm(ncol - 1, predS, sdS)
-        ssbL <- ssbFun(exp(simN), exp(logFF), M, SW, MO, PF, PM)[max(y - minAge, 1)]
+        ssbL <- ssbFun(exp(simN), F, M, SW, MO, PF, PM)[max(y - minAge, 1)]
         prevR <- simN[y - 1, 1]
         predR <- if(!is.null(logSRfun)) logSRfun(ssbL, logSRpar) else switch(as.character(srmode),
           "0"   = prevR,
@@ -196,7 +196,7 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
       logN <- simN
     }
 
-    ssb <- ssbFun(exp(logN), exp(logFF), M, SW, MO, PF, PM)
+    ssb <- ssbFun(exp(logN), F, M, SW, MO, PF, PM)
 
     yIdx <- 2:nrow
     ssbLag <- ssb[pmax(yIdx - minAge, 1)]
@@ -457,7 +457,7 @@ makeJrLikelihood <- function(dat, conf, logSRfun = NULL){
     CW0 <- ifelse(is.na(CW), 0, CW)
     catchInWeight <- as.vector((cAA * CW0) %*% rep(1, ncol(CW0)))
     logCatch <- log(catchInWeight)
-    logssb <- log(ssbFun(N, F, M, SW, MO, PF, PM))
+    logssb <- log(ssb)
     logR <- logN[, 1]
     fbarMat <- F[, fbarIdx, drop = FALSE]
     fbar <- as.vector(fbarMat %*% rep(1 / length(fbarIdx), length(fbarIdx)))
