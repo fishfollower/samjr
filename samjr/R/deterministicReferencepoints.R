@@ -75,12 +75,6 @@ referencepoints.sam <- function(fit, refpoints,
   parsed <- Filter(function(r) r$rpType != -99L, parsed)
   merged <- Reduce(mergeRefpoint, parsed, list())
 
-  ## Pre-compute joint covariance once (slow on first call) and cache on fit.
-  if(inherits(fit$sdrep$jointPrecision, "Matrix") &&
-     is.null(attr(fit, ".samref_jointCov"))){
-    attr(fit, ".samref_jointCov") <-
-      as.matrix(Matrix::solve(fit$sdrep$jointPrecision))
-  }
   ctx <- list(aveYears = aveYears, selYears = selYears,
               catchType = catchType, customSel = customSel,
               Fsequence = Fsequence, mdyRate = mdyRate)
@@ -310,14 +304,13 @@ deterministicReferencepoints <- function(fit, refpoints, ...){
        selLogF = as.numeric(lpb[selLogFidx]))
 }
 
-## Marginal covariance of the chosen subset from the joint precision.
-## Cached on the fit object via attribute to avoid resolving 672x672 per RP.
+## Marginal covariance of the chosen subset from the joint precision, by
+## solving for the needed columns only.
 .paramCov <- function(fit, spec){
-  cached <- attr(fit, ".samref_jointCov")
-  if(is.null(cached))
-    cached <- as.matrix(Matrix::solve(fit$sdrep$jointPrecision))
   idx <- c(spec$recIdx, spec$selLogFidx)
-  cached[idx, idx, drop = FALSE]
+  Q <- fit$sdrep$jointPrecision
+  E <- Matrix::sparseMatrix(i = idx, j = seq_along(idx), x = 1, dims = c(nrow(Q), length(idx)))
+  as.matrix(Matrix::solve(Q, E)[idx, , drop = FALSE])
 }
 
 ## Normalised selectivity vector from a length-nState logF row.

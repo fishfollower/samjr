@@ -211,19 +211,14 @@ toJrDat <- function(data, conf, spinoutyear = 10){
   if(nmm >= 1) dat$nmNobs <- length(dat$year)
   if(swm >= 1 || cwm >= 1 || mom >= 1 || nmm >= 1){
     nyr <- length(dat$year) + spinoutyear; nag <- length(dat$age); n <- nyr * nag
-    Pshape <- matrix(0, nrow = nyr, ncol = nag)
-    R <- as.vector(row(Pshape)); C <- as.vector(col(Pshape))
-    Wc <- Matrix::spMatrix(n, n)
-    Wc[(abs(outer(R, R, "-")) == 1) & (outer(C, C, "-") == 0)] <- 1
-    diag(Wc) <- -Matrix::rowSums(Wc)
-    Wd <- Matrix::spMatrix(n, n)
-    Wd[((outer(R, R, "-") ==  1) & (outer(C, C, "-") ==  1)) |
-       ((outer(R, R, "-") == -1) & (outer(C, C, "-") == -1))] <- 1
-    diag(Wd) <- -Matrix::rowSums(Wd)
-    Wp <- Matrix::spMatrix(n, n)
-    Wp[(abs(outer(R, R, "-")) == 1) & (C == nag) & (outer(C, C, "-") == 0)] <- 1
-    diag(Wp) <- -Matrix::rowSums(Wp)
-    dat$Wc <- Wc; dat$Wd <- Wd; dat$Wp <- Wp
+    cell <- matrix(seq_len(n), nyr, nag)
+    neighbours <- function(i, j){
+      W <- Matrix::sparseMatrix(i = c(i, j), j = c(j, i), x = rep(1, 2 * length(i)), dims = c(n, n))
+      W - Matrix::Diagonal(n, Matrix::rowSums(W))
+    }
+    dat$Wc <- neighbours(cell[-nyr, ], cell[-1, ])           # same age, next year
+    dat$Wd <- neighbours(cell[-nyr, -nag], cell[-1, -1])     # same cohort
+    dat$Wp <- neighbours(cell[-nyr, nag], cell[-1, nag])     # oldest age, next year
   }
   # Add dsem stuff
   #if(!is.null(data$tsdata)) dat$tsdata = data$tsdata
